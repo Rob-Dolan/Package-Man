@@ -84,12 +84,12 @@ export const CONFIG = {
     lawn: 25,              // lawn near the porch
     lawnNearRadius: 30,    // how close to the porch counts as "near"
     fragilePorch: 250,     // fragile package hand-delivered to the porch
-    fragileBreak: -150,
-    windowBreak: -50,
-    collision: -25,
+    fragileBreak: -300,
+    windowBreak: -100,
+    collision: -50,
     streakStep: 25,        // bonus = streakStep x (streak length - 1)
     streakCap: 250,
-    timeBonusPerSecond: 20,
+    timeBonusPerSecond: 50,
   },
 
   deliveries: {

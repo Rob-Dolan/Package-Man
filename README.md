@@ -84,21 +84,21 @@ reverses. On foot, walk back into the van to drive on.
   throw. A package scores where it comes to rest: porch 100, steps or walkway
   50, lawn near the porch 25, anywhere else 0. An overthrow bounces off the
   wall. A throw at top speed (a full meter) breaks any window it hits, on any
-  house, and costs 50; a softer throw just bounces off the glass.
+  house, and costs 100; a softer throw just bounces off the glass.
 - Porches come in six sizes, from a wide, deep veranda (the easiest target)
   down to a stoop barely bigger than a doorstep (the hardest). The points are
   the same for all of them.
 - Three packages per route are **fragile**. Park, carry them to the porch and
-  set them down for 250. Thrown, or set down anywhere else, they break: -150.
+  set them down for 250. Thrown, or set down anywhere else, they break: -300.
 - Consecutive porch deliveries build a streak worth 25 x (streak - 1), up to
   250 per delivery. Anything other than a porch resets it.
 - The right lane is closer to the houses but has parked cars and trash cans.
   The left lane has oncoming traffic. A crash stalls the van for 1.5 seconds
-  and costs 25. There are no lives and no game over.
+  and costs 50. There are no lives and no game over.
 - Some yards have a dog that chases the driver. Getting caught stuns you
   briefly. A dog never crosses the front walk of its own house, so the walk
   itself and the yard beyond it are safe.
-- Finishing under par pays 20 points per second saved.
+- Finishing under par pays 50 points per second saved.
 
 ## Tuning
 
