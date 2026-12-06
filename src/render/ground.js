@@ -1,0 +1,322 @@
+// The ground layer: road, sidewalks, lawns, walkways, yards, the park across
+// the street and the woods behind the houses. It is drawn per pixel into
+// cached tiles the first time each part of the street scrolls into view.
+//
+// Low walls, hedges and fences are painted here too. A vertical face of height
+// h standing at (u, v) lands on the ground pixel (u + h, v + 2h), which is how
+// the functions below find the face a ground pixel is hidden behind.
+
+import { CONFIG } from '../config.js';
+import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL } from '../game/world.js';
+import { hash2, vnoise, mod } from '../util.js';
+import { makeCanvas } from './pixel.js';
+
+const TILE = 128;
+
+// Pack #rrggbb into the 32-bit value an ImageData buffer expects.
+function pack(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
+}
+const packAll = (list) => list.map(pack);
+
+const C = Object.fromEntries(Object.entries({
+  asphalt: '#4d515e', asphaltDark: '#454956', asphaltLight: '#5b5f6c', patch: '#414551', patchEdge: '#383c47',
+  gutter: '#3b3e49', dash: '#ead781', dashDim: '#cfbd6e', white: '#eceadf', checkDark: '#2a2c36',
+  curbFace: '#b3aea2', curbTop: '#e6e2d6',
+  walk: '#cdc8bb', walkDark: '#c0bbad', walkLight: '#dad6cb', walkJoint: '#a7a294',
+  wallFace: '#8f6c57', wallJoint: '#6b4f40', wallCap: '#b8967a', wallCapHi: '#d3b496',
+  park: '#5cab48', parkDark: '#52a040', parkLight: '#68b752', parkTuft: '#3f8736', parkHi: '#8fd06a',
+  water: '#3f8ac9', waterDeep: '#3276b4', waterHi: '#8ecbf0', waterEdge: '#6fb5e4',
+  sand: '#dccb92', sandDark: '#c9b77c',
+  path: '#d9c592', pathDark: '#c9b47f', pathEdge: '#b39d6a',
+  yard: '#479040', yardTuft: '#39793a', yardHi: '#72b458',
+  foundation: '#3b3a3f', underPorch: '#34332f',
+  drive: '#bebeb8', driveJoint: '#9f9f98', driveStain: '#a3a39c', driveEdge: '#a9a9a2',
+  mulch: '#6b4a34', mulchDark: '#583c2a', leaf: '#3f8a3c',
+  hedgeTop: '#4c9a46', hedgeHi: '#6cba58', hedgeFace: '#2f6f38', hedgeMid: '#3b8440', hedgeDark: '#255a30',
+  picket: '#f2efe6', picketShade: '#cfcbc0',
+  patioA: '#c7b9a2', patioB: '#b6a78f',
+  coping: '#e3e8ea', pool: '#4aa9e0', poolHi: '#9bdcf6', poolShade: '#348cc6',
+  soil: '#6e4b33', soilDark: '#5a3c29', veg: '#58a844', vegHi: '#e2553c', planter: '#a8763f',
+  fence: '#b28c5e', fenceDark: '#9a7750', fenceGap: '#7a5c3c', fencePost: '#8a6844', fenceTop: '#cfae80',
+  woodsShadow: '#1f4a2e', woodsGap: '#1d4429',
+}).map(([k, v]) => [k, pack(v)]));
+
+const LAWNS = [
+  packAll(['#4f9c3f', '#58a748', '#3c7f33', '#7dc45e']),
+  packAll(['#7ea64c', '#88b054', '#638b3d', '#a8c870']),
+  packAll(['#3f8d49', '#489852', '#2f7340', '#6bb864']),
+];
+const WALKS = {
+  stone: packAll(['#bfb8a8', '#9f988a', '#d0cabc']),
+  brick: packAll(['#b56a50', '#8c4c39', '#c88068']),
+  slate: packAll(['#8f96a3', '#6f7684', '#a5acb8']),
+};
+const FLOWERS = packAll(['#e8493c', '#f4d03a', '#f08ab0', '#f6f2e6', '#9a6ad0']);
+const WOODS = [
+  packAll(['#245a34', '#2f7040', '#46904e']),
+  packAll(['#2a6030', '#3a7c38', '#56a046']),
+  packAll(['#215338', '#2b6a46', '#3e8858']),
+];
+
+// Darker, slightly bluer version of a packed colour (for cast shadows).
+const darkCache = new Map();
+function dark(c) {
+  let d = darkCache.get(c);
+  if (d === undefined) {
+    const r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+    d = (0xff000000 | (Math.round(b * 0.8) << 16) | (Math.round(g * 0.7) << 8) | Math.round(r * 0.66)) >>> 0;
+    darkCache.set(c, d);
+  }
+  return d;
+}
+
+// --- regions ----------------------------------------------------------------
+function road(w, u, v, n) {
+  const ds = v - w.startLineV, df = v - w.finishV;
+  if (ds >= 0 && ds < 6 && u >= 3 && u < L.roadRight - 3) return C.white;
+  if (df >= 0 && df < 24) return (((u >> 3) + Math.floor(df / 8)) & 1) ? C.white : C.checkDark;
+  if (u < 2 || u >= L.roadRight - 2) return C.gutter;
+  if (u >= 47 && u < 49 && mod(v, 56) < 30) return n < 30 ? C.dashDim : C.dash;
+  // occasional repair patches
+  const ph = hash2((u >> 5) + 91, Math.floor(v / 96) * 7 + 13);
+  if (ph < 24) {
+    const lu = u & 31, lv = mod(v, 96), a = 4 + (ph & 7), b = 12 + (ph & 15);
+    if (lu >= a && lu < a + 17 && lv >= b && lv < b + 42) {
+      return lu === a || lv < b + 2 || n < 24 ? C.patchEdge : C.patch;
+    }
+  }
+  if (n < 22) return C.asphaltDark;
+  if (n > 240) return C.asphaltLight;
+  return C.asphalt;
+}
+
+function sidewalk(v, n) {
+  if (mod(v, 28) < 2) return C.walkJoint;
+  if (n < 18) return C.walkDark;
+  if (n > 244) return C.walkLight;
+  return C.walk;
+}
+
+function meadow(u, v, n) {
+  if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.72 && n < 34) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
+  if (n < 12) return C.parkTuft;
+  if (n > 247) return C.parkHi;
+  const tone = vnoise(u / 40 + 3.3, v / 80 + 7.7);
+  return tone > 0.6 ? C.parkLight : tone < 0.36 ? C.parkDark : C.park;
+}
+
+function park(u, v, n) {
+  const pond = parkPond(u, v);
+  if (pond > POND_LEVEL) {
+    if (pond < POND_LEVEL + 0.014) return C.waterEdge;
+    if (hash2(u >> 2, v >> 2) < 26 && ((u + (v >> 1)) & 3) < 2 && (v & 6) === 0) return C.waterHi;
+    return pond > POND_LEVEL + 0.07 ? C.waterDeep : C.water;
+  }
+  if (pond > POND_LEVEL - 0.03) return n < 40 ? C.sandDark : C.sand;
+  const d = Math.abs(u - parkPathCenter(v));
+  if (d < 6) return d > 4.6 ? C.pathEdge : n < 30 ? C.pathDark : C.path;
+  return meadow(u, v, n);
+}
+
+function oppositeSide(u, v, n) {
+  if (u >= -CONFIG.world.curbWidth) return C.curbTop;
+  if (u >= -14) return u === -14 ? C.walkDark : sidewalk(v, n);
+  if (u >= -17) {                       // top of the low park wall
+    if (u === -17) return C.wallCapHi;
+    return mod(v - 10, 16) < 2 ? C.wallJoint : C.wallCap;
+  }
+  if (u >= L.parkU) {                   // face of the wall
+    const h = u - L.parkU, vv = v - 2 * h;
+    if (h === 4) return C.wallCap;
+    if (h === 2) return C.wallJoint;
+    return mod(vv + (h > 2 ? 8 : 0), 16) < 2 ? C.wallJoint : C.wallFace;
+  }
+  return park(u, v, n);
+}
+
+function lawn(tone, u, n) {
+  const pal = LAWNS[tone] || LAWNS[0];
+  if (n < 10) return pal[2];
+  if (n > 248) return pal[3];
+  return ((u - L.lawnU0) >> 3) & 1 ? pal[1] : pal[0];
+}
+
+function divider(hs, u, v, n) {
+  const dv = v - hs.v0;
+  if (dv < 0 || dv >= 16) return 0;
+  const uA = L.lawnU0 + 5, uB = L.frontU - 9;
+  if (hs.def.divider === 'hedge') {
+    if (dv >= 12) {
+      const uu = u - 6;
+      if (uu >= uA && uu < uB) return n < 70 ? C.hedgeHi : C.hedgeTop;
+    } else {
+      const h = dv >> 1, uu = u - h;
+      if (uu >= uA && uu < uB) return n < 46 ? C.hedgeDark : h >= 4 ? C.hedgeMid : C.hedgeFace;
+      if (uu >= uA - 1 && uu < uA) return C.hedgeMid;
+    }
+  } else if (dv < 10) {
+    const h = dv >> 1, uu = u - h;
+    if (uu >= uA && uu < uB) {
+      if (h === 3) return C.picketShade;                       // rail
+      if (mod(uu, 3) !== 0) return h === 4 ? C.picket : (uu & 1 ? C.picket : C.picketShade);
+    }
+  }
+  return 0;
+}
+
+function frontYard(hs, u, v, n) {
+  if (hs.def.divider) {
+    const c = divider(hs, u, v, n);
+    if (c) return c;
+  }
+  if (u >= hs.porch.u0 && v >= hs.porch.v0 && v < hs.porch.v1) return C.underPorch;
+  const wk = hs.walk;
+  if (u < hs.porch.u0 && v >= wk.v0 && v < wk.v1) {
+    const pal = WALKS[wk.style] || WALKS.stone;
+    const dv = v - wk.v0;
+    if (dv === 0 || v >= wk.v1 - 2) return pal[1];
+    if (mod(dv, 8) === 0) return pal[1];
+    if (mod(u - L.lawnU0 + ((dv >> 3) & 1) * 3, 6) === 0) return pal[1];
+    return n > 232 ? pal[2] : pal[0];
+  }
+  const dw = hs.driveway;
+  if (dw && v >= dw.v0 && v < dw.v1) {
+    if (v === dw.v0 || v >= dw.v1 - 2) return C.driveEdge;
+    if (mod(u - L.lawnU0, 25) === 24) return C.driveJoint;
+    if (vnoise(u / 9 + hs.index * 3.1, v / 18) > 0.8) return C.driveStain;
+    return n > 244 ? C.walkLight : C.drive;
+  }
+  if (u >= L.frontU - 7 && v >= hs.bv0 && v < hs.bv1) {
+    const fh = hash2(u >> 1, (v >> 2) + hs.index * 17);
+    if (fh < 96) return (n & 1) ? FLOWERS[(fh + hs.index) % 5] : C.leaf;
+    return n < 60 ? C.mulchDark : C.mulch;
+  }
+  return lawn(hs.def.lawn, u, n);
+}
+
+function yardGrass(n) {
+  if (n < 12) return C.yardTuft;
+  if (n > 247) return C.yardHi;
+  return C.yard;
+}
+
+function backYard(hs, u, v, n, back) {
+  if (u < back + 14 && v >= hs.bv0 + 14 && v < hs.bv1 - 14) {
+    return ((Math.floor((u - back) / 7) + Math.floor((v - hs.bv0) / 14)) & 1) ? C.patioA : C.patioB;
+  }
+  const yard = hs.def.yard;
+  if (yard === 'pool') {
+    const u0 = back + 20, u1 = back + 44, v0 = hs.bv0 + 18, v1 = hs.bv0 + 72;
+    if (u >= u0 && u < u1 && v >= v0 && v < v1) {
+      if (u < u0 + 2 || u >= u1 - 2 || v < v0 + 4 || v >= v1 - 4) return C.coping;
+      if (u < u0 + 4 || v >= v1 - 8) return C.poolShade;
+      return hash2(u >> 1, v >> 2) < 34 && ((u + (v >> 1)) & 3) === 0 ? C.poolHi : C.pool;
+    }
+  } else if (yard === 'garden') {
+    const u0 = back + 20, u1 = back + 44, v0 = hs.bv0 + 20, v1 = hs.bv0 + 64;
+    if (u >= u0 && u < u1 && v >= v0 && v < v1) {
+      if (u < u0 + 1 || u >= u1 - 1 || v < v0 + 2 || v >= v1 - 2) return C.planter;
+      if (mod(u - u0, 6) < 3) {
+        const vh = hash2(u >> 1, v >> 2);
+        return vh < 110 ? (vh < 18 ? C.vegHi : C.veg) : C.soil;
+      }
+      return C.soilDark;
+    }
+  }
+  return yardGrass(n);
+}
+
+function woods(u, v) {
+  const X = u - v * 0.5, Y = -v * 0.5, S = 13;
+  const cx = Math.floor(X / S), cy = Math.floor(Y / S);
+  let best = 1e9, bx = 0, by = 0, bh = 0;
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const hh = hash2(cx + i, cy + j);
+      const px = (cx + i + 0.2 + (hh & 15) / 26) * S, py = (cy + j + 0.2 + (hh >> 4) / 26) * S;
+      const d = (X - px) * (X - px) + (Y - py) * (Y - py);
+      if (d < best) { best = d; bx = X - px; by = Y - py; bh = hh; }
+    }
+  }
+  if (best > 48) return C.woodsGap;
+  const pal = WOODS[bh % 3];
+  if (bx + by < -4) return pal[2];
+  if (bx + by > 5 || best > 30) return pal[0];
+  return pal[1];
+}
+
+function beyondFence(u, v, n) {
+  const h = u - L.fenceU;
+  if (h < 9) {
+    const vv = v - 2 * h;
+    if (h >= 7) return C.fenceTop;
+    if (mod(vv, 24) < 4) return C.fencePost;
+    if (mod(vv, 6) === 0) return C.fenceGap;
+    return n < 30 ? C.fenceDark : C.fence;
+  }
+  if (h < 12) return C.woodsShadow;
+  return woods(u, v);
+}
+
+const inBody = (hs, u, v) => u >= L.frontU && u < L.frontU + hs.depth && v >= hs.bv0 && v < hs.bv1;
+
+let rowV = NaN, rowHouse = null;
+function houseSide(w, u, v, n) {
+  if (u < L.sidewalkU0) return u === L.roadRight ? C.curbFace : C.curbTop;
+  if (u < L.lawnU0) return sidewalk(v, n);
+  if (u >= L.fenceU) return beyondFence(u, v, n);
+  if (v !== rowV) { rowV = v; rowHouse = w.houseAt(v); }
+  const hs = rowHouse;
+  if (!hs) return meadow(u, v, n);
+  if (u < L.frontU) return frontYard(hs, u, v, n);
+  const back = L.frontU + hs.depth;
+  if (u < back && v >= hs.bv0 && v < hs.bv1) return C.foundation;
+  const c = u < back ? yardGrass(n) : backYard(hs, u, v, n, back);
+  // the house's cast shadow falls toward the viewer and to the right
+  return inBody(hs, u - 10, v + 14) || inBody(hs, u - 5, v + 8) ? dark(c) : c;
+}
+
+function groundPixel(w, u, v) {
+  const n = hash2(u, v);
+  if (u < 0) return oppositeSide(u, v, n);
+  if (u < L.roadRight) return road(w, u, v, n);
+  return houseSide(w, u, v, n);
+}
+
+// --- tiles ------------------------------------------------------------------
+const tiles = new Map();
+let tileWorld = null;
+
+function makeTile(world, tx, ty) {
+  const { canvas, g } = makeCanvas(TILE, TILE);
+  const img = g.createImageData(TILE, TILE);
+  const buf = new Uint32Array(img.data.buffer);
+  let i = 0;
+  for (let py = 0; py < TILE; py++) {
+    const Y = ty * TILE + py, v = -2 * Y;
+    for (let px = 0; px < TILE; px++) buf[i++] = groundPixel(world, tx * TILE + px - Y, v);
+  }
+  g.putImageData(img, 0, 0);
+  return { canvas, ty };
+}
+
+export function drawGround(g, world, cam) {
+  if (tileWorld !== world) { tiles.clear(); tileWorld = world; rowV = NaN; }
+  const { width, height } = CONFIG.view;
+  const tx0 = Math.floor(cam.x / TILE), tx1 = Math.floor((cam.x + width - 1) / TILE);
+  const ty0 = Math.floor(cam.y / TILE), ty1 = Math.floor((cam.y + height - 1) / TILE);
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const key = tx + ',' + ty;
+      let t = tiles.get(key);
+      if (!t) { t = makeTile(world, tx, ty); tiles.set(key, t); }
+      g.drawImage(t.canvas, tx * TILE - cam.x, ty * TILE - cam.y);
+    }
+  }
+  // The van never reverses, so tiles that have scrolled off the bottom can go.
+  if (tiles.size > 40) {
+    for (const [key, t] of tiles) if (t.ty > ty1 + 1) tiles.delete(key);
+  }
+}

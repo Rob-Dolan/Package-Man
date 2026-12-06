@@ -1,0 +1,129 @@
+# Package Man
+
+A browser arcade game. Drive a brown delivery van up a suburban street and get
+15 packages onto 15 porches: toss them from the van, or park and carry them to
+the door.
+
+Plain HTML5 Canvas and JavaScript modules. No engine, no dependencies, no build
+step. All art is drawn in code and all sound is synthesized with Web Audio, so
+there are no image or audio files.
+
+## How to run
+
+The game uses ES modules, so it has to be served over HTTP (opening
+`index.html` straight from disk will not work). Any static file server does the
+job. From this folder, use whichever you have:
+
+```
+node serve.mjs            # http://localhost:8080  (pass a port to change it)
+python -m http.server     # http://localhost:8000
+npx serve                 # prints its own address
+```
+
+Then open the address in a desktop browser. Sound starts after the first key
+press. The high score is kept in the browser's localStorage.
+
+## Starting a game
+
+The title screen offers two choices (Up/Down to choose, Enter to start):
+
+- **Optional Tutorial Level -- First Timers** plays Rookie Row, a practice
+  street that starts with nothing but driving and adds one feature at a time:
+  throwing, streaks, curb hazards, oncoming traffic, parking and walking,
+  fragile packages, dogs and the clock. Just before each one appears, the game
+  pauses on a card that explains it and waits until you press Enter.
+  Once a feature is on it stays on, so the last stretch is the full game. The
+  tutorial score is not saved; its scorecard leads into the regular route.
+- **Skip Tutorial -- I'm No Rookie** starts the regular route straight away.
+
+The tutorial is highlighted by default until a route has been finished once.
+
+## Controls
+
+| Key | In the van | On foot |
+| --- | --- | --- |
+| Left / Right | Steer across the road | Walk |
+| Up | Speed up | Walk |
+| Down | Slow nearly to a stop | Walk |
+| Space | Hold to charge, release to throw | Set the package down |
+| P | Park and get out with the package | |
+| Esc | Pause | Pause |
+| M | Mute | Mute |
+
+With neither Up nor Down held the van keeps a steady slow pace. It never
+reverses. On foot, walk back into the van to drive on.
+
+## Rules in brief
+
+- The next delivery house is marked with an arrow and a flashing porch. Each
+  delivery house gets one package and one attempt.
+- A tap is a short, high lob. A longer charge is a harder, flatter, longer
+  throw. A package scores where it comes to rest: porch 100, steps or walkway
+  50, lawn near the porch 25, anywhere else 0. An overthrow bounces off the
+  wall. A throw at top speed (a full meter) breaks any window it hits, on any
+  house, and costs 50; a softer throw just bounces off the glass.
+- Porches come in six sizes, from a wide, deep veranda (the easiest target)
+  down to a stoop barely bigger than a doorstep (the hardest). The points are
+  the same for all of them.
+- Three packages per route are **fragile**. Park, carry them to the porch and
+  set them down for 250. Thrown, or set down anywhere else, they break: -150.
+- Consecutive porch deliveries build a streak worth 25 x (streak - 1), up to
+  250 per delivery. Anything other than a porch resets it.
+- The right lane is closer to the houses but has parked cars and trash cans.
+  The left lane has oncoming traffic. A crash stalls the van for 1.5 seconds
+  and costs 25. There are no lives and no game over.
+- Some yards have a dog that chases the driver. Getting caught stuns you
+  briefly. A dog never crosses the front walk of its own house, so the walk
+  itself and the yard beyond it are safe.
+- Finishing under par pays 20 points per second saved.
+
+## Tuning
+
+Every tuning value lives in `src/config.js`: speeds, throw physics, scoring,
+timings, par time, audio levels. If throwing feels too easy or too hard, start
+with these:
+
+- `throw.tap` and `throw.full` (`out` and `up` speeds): the shortest and
+  longest throws. Charge blends between them.
+- `throw.chargeSeconds`: how long the meter takes to fill. Longer makes each
+  distance easier to pick.
+- `package.wallBounce`: how far an overthrow comes back off the house wall.
+  Lower keeps overthrows on the porch.
+- `throw.inheritForward`: how much of the van's speed the package keeps, which
+  sets how far ahead of the porch you have to release.
+- `porches`: the width and depth of each of the six porch types (`veranda`,
+  `deep`, `wide`, `standard`, `narrow`, `stoop`). Bigger is easier. Which house
+  gets which type is set in the route files with `porch: { type: '...' }`.
+
+## Adding a route
+
+Routes are data. Copy `src/routes/maple-heights.js`, change the house list,
+`deliver` flags and obstacles (the fields are documented at the top of that
+file), and add it to the list in `src/routes/index.js`. The game currently
+plays the first route in that list. Par is worked out from the route length;
+set `par.overrideSeconds[routeId]` in the config to fix it by hand.
+
+The tutorial level is also just a route, `src/routes/rookie-row.js`, with three
+extra fields: `features` (what starts switched off), `lessons` (the cards:
+where they appear, their text and which feature each one switches on) and
+`fragile: true` on the houses that get fragile packages. Edit that file to
+reword a card, reorder the lessons or move things along the street.
+
+## Layout
+
+```
+index.html            page and canvas
+serve.mjs             optional static server (Node, no dependencies)
+src/config.js         all tuning values
+src/main.js           main loop and screen flow
+src/input.js          keyboard
+src/routes/           route data (maple-heights: the regular route, rookie-row: the tutorial)
+src/game/             simulation: world, van, packages, deliveries, foot, traffic,
+                      lessons (tutorial cards)
+src/render/           drawing: ground, scene, HUD, screens, pixel font
+src/render/sprites/   one draw function per sprite (house, van, package, ...)
+src/audio/            sound effects and music
+```
+
+Each sprite has its own draw function in `src/render/sprites/`, so any of them
+can be replaced with a sprite-sheet blit later without touching game logic.

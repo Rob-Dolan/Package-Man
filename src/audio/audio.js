@@ -1,0 +1,210 @@
+// All sound is synthesized with the Web Audio API: no audio files.
+// Nothing is created until start() is called from the first key press.
+
+import { CONFIG } from '../config.js';
+import { createMusic } from './music.js';
+
+export function createAudio() {
+  let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuffer = null;
+  let engine = null, music = null, muted = false;
+
+  function start() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : CONFIG.audio.master;
+    master.connect(ctx.destination);
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = CONFIG.audio.sfx;
+    sfxBus.connect(master);
+    musicBus = ctx.createGain();
+    musicBus.gain.value = CONFIG.audio.music;
+    musicBus.connect(master);
+
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    // Engine: two oscillators through a low-pass filter, pitched by speed.
+    const osc = ctx.createOscillator(), sub = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    sub.type = 'square';
+    filter.type = 'lowpass';
+    filter.frequency.value = 300;
+    gain.gain.value = 0;
+    osc.connect(filter);
+    sub.connect(filter);
+    filter.connect(gain);
+    gain.connect(sfxBus);
+    osc.start();
+    sub.start();
+    engine = { osc, sub, filter, gain };
+
+    music = createMusic(ctx, musicBus, noiseBuffer);
+    music.start();
+  }
+
+  // --- building blocks ------------------------------------------------------
+  function tone(freq, dur, o = {}) {
+    if (!ctx) return;
+    const t = ctx.currentTime + (o.delay || 0);
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = o.type || 'square';
+    osc.frequency.setValueAtTime(freq, t);
+    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t + dur);
+    const vol = o.vol ?? 0.2;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + (o.attack ?? 0.005));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain);
+    gain.connect(sfxBus);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  function noise(dur, o = {}) {
+    if (!ctx) return;
+    const t = ctx.currentTime + (o.delay || 0);
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    filter.type = o.filter || 'lowpass';
+    filter.frequency.setValueAtTime(o.freq || 1000, t);
+    if (o.slideTo) filter.frequency.exponentialRampToValueAtTime(o.slideTo, t + dur);
+    filter.Q.value = o.q ?? 0.8;
+    const vol = o.vol ?? 0.2;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + (o.attack ?? 0.004));
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(sfxBus);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.02);
+  }
+
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+
+  // --- sound effects --------------------------------------------------------
+  const SFX = {
+    throw(e) {
+      const p = e.power ?? 0.5;
+      noise(0.16 + p * 0.08, { filter: 'bandpass', freq: 500 + p * 500, slideTo: 1800 + p * 1400, vol: 0.14 + p * 0.1, q: 1.5 });
+      tone(260 + p * 120, 0.09, { type: 'triangle', slideTo: 520 + p * 300, vol: 0.08 });
+    },
+    thud(e) {
+      const p = e.power ?? 0.6;
+      tone(150, 0.13, { type: 'sine', slideTo: 55, vol: 0.2 + p * 0.25 });
+      noise(0.06, { freq: 500, vol: 0.08 + p * 0.1 });
+    },
+    setdown() {
+      tone(120, 0.1, { type: 'sine', slideTo: 60, vol: 0.22 });
+      noise(0.04, { freq: 700, vol: 0.06 });
+    },
+    porch(e) {
+      const big = e.fragile;
+      tone(783.99, 0.1, { vol: 0.12 });
+      tone(1046.5, 0.12, { vol: 0.12, delay: 0.07 });
+      tone(1318.51, 0.2, { vol: 0.13, delay: 0.14 });
+      if (big) tone(1567.98, 0.3, { vol: 0.12, delay: 0.22, type: 'triangle' });
+      if (e.streak >= 2) SFX.streak(e);
+    },
+    streak(e) {                                   // rises with the streak
+      const i = Math.min(e.streak - 2, 5);
+      for (let k = 0; k < 4; k++) {
+        tone(PENTA[i + k], 0.14, { type: 'triangle', vol: 0.13, delay: 0.3 + k * 0.06 });
+        tone(PENTA[i + k] * 2, 0.08, { type: 'sine', vol: 0.05, delay: 0.3 + k * 0.06 });
+      }
+    },
+    partial() {
+      tone(587.33, 0.09, { vol: 0.1 });
+      tone(659.25, 0.12, { vol: 0.1, delay: 0.07 });
+    },
+    miss() {
+      tone(330, 0.14, { type: 'triangle', vol: 0.16 });
+      tone(220, 0.22, { type: 'triangle', vol: 0.16, delay: 0.12 });
+    },
+    fragileBreak() {
+      noise(0.3, { filter: 'highpass', freq: 2500, vol: 0.28 });
+      noise(0.12, { freq: 600, vol: 0.2 });
+      for (let k = 0; k < 7; k++) {
+        tone(2200 + Math.random() * 2600, 0.07, { type: 'sine', vol: 0.09, delay: 0.03 + k * 0.035 });
+      }
+      tone(196, 0.3, { type: 'triangle', slideTo: 98, vol: 0.18, delay: 0.1 });
+    },
+    window() {
+      noise(0.28, { filter: 'highpass', freq: 3500, vol: 0.3 });
+      for (let k = 0; k < 9; k++) {
+        tone(2800 + Math.random() * 3200, 0.06, { type: 'sine', vol: 0.08, delay: k * 0.03 });
+      }
+    },
+    crash() {
+      noise(0.45, { freq: 1400, slideTo: 180, vol: 0.5 });
+      tone(110, 0.3, { type: 'square', slideTo: 40, vol: 0.28 });
+      tone(311, 0.08, { type: 'square', vol: 0.12, delay: 0.02 });
+      tone(466, 0.1, { type: 'square', vol: 0.1, delay: 0.05 });
+    },
+    bark() {
+      for (const d of [0, 0.13]) {
+        tone(520, 0.08, { type: 'sawtooth', slideTo: 300, vol: 0.2, delay: d });
+        noise(0.06, { filter: 'bandpass', freq: 1100, vol: 0.12, delay: d, q: 2 });
+      }
+    },
+    caught() {
+      SFX.bark();
+      tone(90, 0.35, { type: 'sawtooth', slideTo: 70, vol: 0.18, delay: 0.28 });
+      tone(440, 0.2, { type: 'triangle', slideTo: 220, vol: 0.14, delay: 0.05 });
+    },
+    door() {
+      noise(0.03, { freq: 2000, vol: 0.16 });
+      tone(170, 0.08, { type: 'sine', slideTo: 90, vol: 0.2, delay: 0.02 });
+    },
+    step() { noise(0.025, { filter: 'bandpass', freq: 1800, vol: 0.035, q: 1 }); },
+    deny() { tone(110, 0.1, { vol: 0.12 }); },
+    honk() {
+      for (const f of [392, 494]) tone(f, 0.28, { type: 'square', vol: 0.09 });
+    },
+    finish() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, k) => tone(f, 0.22, { vol: 0.13, delay: k * 0.1 }));
+      tone(1046.5, 0.6, { type: 'triangle', vol: 0.14, delay: 0.5 });
+    },
+    lesson() {
+      [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
+    },
+    ui() { tone(880, 0.06, { vol: 0.1 }); tone(1174.66, 0.08, { vol: 0.1, delay: 0.05 }); },
+    tick() { tone(1318.51, 0.03, { vol: 0.05 }); },
+  };
+
+  return {
+    start,
+    get started() { return !!ctx; },
+    get muted() { return muted; },
+    toggleMute() {
+      muted = !muted;
+      if (ctx) master.gain.setTargetAtTime(muted ? 0 : CONFIG.audio.master, ctx.currentTime, 0.02);
+      return muted;
+    },
+    sfx(event) {
+      const fn = SFX[event.type];
+      if (fn) fn(event);
+    },
+    // speed: van speed (or null for silence); stalled: sputter.
+    setEngine(speed, stalled) {
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      if (speed == null) { engine.gain.gain.setTargetAtTime(0, t, 0.08); return; }
+      const f = 46 + speed * 0.42 + (stalled ? Math.sin(t * 40) * 9 : 0);
+      engine.osc.frequency.setTargetAtTime(f, t, 0.05);
+      engine.sub.frequency.setTargetAtTime(f / 2, t, 0.05);
+      engine.filter.frequency.setTargetAtTime(240 + speed * 3.2, t, 0.08);
+      const vol = stalled ? (Math.sin(t * 23) > 0 ? 0.5 : 0.1) : 0.55 + Math.min(0.45, speed / 300);
+      engine.gain.gain.setTargetAtTime(CONFIG.audio.engine * vol, t, 0.04);
+    },
+    setMusicLevel(level) {
+      if (ctx) musicBus.gain.setTargetAtTime(CONFIG.audio.music * level, ctx.currentTime, 0.15);
+    },
+  };
+}

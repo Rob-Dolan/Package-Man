@@ -1,0 +1,221 @@
+// Draws the street: ground first, then every standing object sorted from far
+// to near so nearer things overlap farther ones, then markers and effects.
+
+import { CONFIG } from '../config.js';
+import { clamp } from '../util.js';
+import { LAYOUT as L, screenX, screenY, groundHeight } from '../game/world.js';
+import { currentDelivery } from '../game/deliveries.js';
+import { drawGround } from './ground.js';
+import { makeCanvas, rect, line } from './pixel.js';
+import { drawText, textWidth } from './font.js';
+import { drawHouse, houseMetrics } from './sprites/house.js';
+import { getTree } from './sprites/tree.js';
+import { drawMailbox, drawLamp, drawBench, drawHydrant } from './sprites/props.js';
+import { drawVan } from './sprites/van.js';
+import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
+import { drawCar, drawTrashCan } from './sprites/car.js';
+import { drawDriver } from './sprites/driver.js';
+import { drawDog } from './sprites/dog.js';
+import { drawTargetMarker, drawUpcomingMarker, drawResultMarker } from './sprites/marker.js';
+
+const { width: VW, height: VH } = CONFIG.view;
+const items = [];
+const cam = { x: 0, y: 0 };      // the session camera plus any screen shake
+
+// Depth key: larger is farther from the viewer.
+const depth = (u, v) => v + 0.5 * u;
+
+function houseSprite(h) {
+  if (!h.sprite) {
+    const m = houseMetrics(h);
+    const { canvas, g } = makeCanvas(m.w, m.h);
+    drawHouse(g, m.ox, m.oy, h);
+    h.sprite = { canvas, ox: m.ox, oy: m.oy };
+  }
+  return h.sprite;
+}
+
+function drawHouseItem(g, s, h) {
+  const sp = houseSprite(h);
+  g.drawImage(sp.canvas, screenX(cam, L.frontU, h.bv0) - sp.ox, screenY(cam, h.bv0) - sp.oy);
+}
+
+function drawDecorItem(g, s, d) {
+  const x = screenX(cam, d.u, d.v), y = screenY(cam, d.v);
+  if (x < -40 || x > VW + 40) return;
+  switch (d.kind) {
+    case 'tree': {
+      const t = getTree(d.type, d.variant);
+      g.drawImage(t.canvas, x - t.ax, y - t.ay);
+      break;
+    }
+    case 'mailbox': {
+      const dl = d.house.deliveryIndex >= 0 ? s.deliveries[d.house.deliveryIndex] : null;
+      drawMailbox(g, x, y, d.house.def.accent || d.house.def.door, !!dl && dl.status === 'pending');
+      break;
+    }
+    case 'lamp': drawLamp(g, x, y, d.u < 0 ? 1 : -1); break;
+    case 'bench': drawBench(g, x, y); break;
+    case 'hydrant': drawHydrant(g, x, y); break;
+  }
+}
+
+function drawVanItem(g, s) {
+  const van = s.van;
+  // The van's rear-left corner: half a width left and 12 rows toward the viewer.
+  const x = screenX(cam, van.u - CONFIG.van.width / 2, van.v) + 12;
+  const y = screenY(cam, van.v) + 12;
+  if (van.grace > 0 && van.stall <= 0 && Math.floor(s.time * 14) % 2 === 0) return;   // flicker while ghosting
+  const parked = s.mode === 'onFoot' || van.stall > 0;
+  drawVan(g, x, y, {
+    braking: van.braking,
+    hazards: parked ? (s.time * 2) % 1 : null,
+    bob: van.stall <= 0 && s.mode === 'driving' && van.speed > 30 && Math.floor(s.time * 9) % 4 === 0 ? 1 : 0,
+  });
+}
+
+function drawPackageItem(g, s, p) {
+  const gh = groundHeight(s.world, p.u, p.v);
+  const x = screenX(cam, p.u, p.v), y = screenY(cam, p.v, gh);
+  if (p.state === 'broken') { drawPackageBroken(g, x, y); return; }
+  if (p.state !== 'flying') { drawPackageResting(g, x, y, p.fragile); return; }
+  drawPackageShadow(g, x, y, p.h - gh);
+  drawPackageFlying(g, x, screenY(cam, p.v, p.h) - 4, p.spin, p.fragile);
+}
+
+function drawObstacleItem(g, s, o) {
+  if (o.kind === 'can') {
+    drawTrashCan(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.hit);
+    return;
+  }
+  // near-left corner: half a width left and 10 rows toward the viewer
+  const x = screenX(cam, o.u - o.w / 2, o.v) + 10, y = screenY(cam, o.v) + 10;
+  if (y < -30 || y > VH + 60) return;
+  drawCar(g, x, y, o.color, o.oncoming, o.braking);
+}
+
+function drawDriverItem(g, s, dr) {
+  const gh = groundHeight(s.world, dr.u, dr.v);
+  const carrying = dr.carrying ? (dr.carrying.fragile ? 'fragile' : 'regular') : null;
+  drawDriver(g, screenX(cam, dr.u, dr.v), screenY(cam, dr.v, gh), dr.facing, dr.step, dr.moving, carrying, dr.stun > 0, s.time);
+}
+
+function drawDogItem(g, s, dog) {
+  const x = screenX(cam, dog.u, dog.v), y = screenY(cam, dog.v);
+  if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) return;
+  drawDog(g, x, y, dog, s.time);
+}
+
+// --- overlays ---------------------------------------------------------------
+function drawPorchOutline(g, h, color) {
+  const p = h.porch;
+  const y0 = screenY(cam, p.v0, p.height), y1 = screenY(cam, p.v1, p.height);
+  const a = screenX(cam, p.u0, p.v0), b = screenX(cam, L.frontU, p.v0) - 1;
+  const c = screenX(cam, L.frontU, p.v1) - 1, d = screenX(cam, p.u0, p.v1);
+  line(g, color, a, y0, b, y0);
+  line(g, color, a, y0, d, y1);
+  line(g, color, d, y1, c, y1);
+  line(g, color, b, y0, c, y1);
+}
+
+function drawMarkers(g, s) {
+  if (!s.features.throw) return;
+  const next = currentDelivery(s);
+  for (const d of s.deliveries) {
+    const h = d.house, mid = (h.porch.v0 + h.porch.v1) / 2;
+    const x = screenX(cam, h.porch.u0 + Math.round(h.porch.depth / 2), mid), y = screenY(cam, mid, 30);
+    if (y < -10 || y > VH + 40) continue;
+    if (d.status === 'pending') {
+      if (d === next) {
+        const carried = s.mode === 'onFoot';
+        if (Math.floor(s.time * 5) % 2 === 0) drawPorchOutline(g, h, d.fragile ? '#ff6a5a' : '#ffe36a');
+        drawTargetMarker(g, x, Math.max(y, 54), s.time, d.fragile && !carried ? true : d.fragile);
+      } else {
+        drawUpcomingMarker(g, x, y + 4, d.fragile);
+      }
+    } else if (d.status === 'done' && s.time - d.doneAt < 4 && d.result !== 'passed') {
+      drawResultMarker(g, x, y + 6, d.points > 0);
+    }
+  }
+}
+
+function drawParticles(g, s) {
+  for (const p of s.particles) {
+    const x = screenX(cam, p.u, p.v), y = screenY(cam, p.v, p.h);
+    g.fillStyle = p.fade && p.age > p.life * 0.5 ? p.fade : p.color;
+    g.fillRect(x, y, p.size, p.size);
+  }
+}
+
+function drawPopups(g, s) {
+  for (const pop of s.popups) {
+    if (pop.age < 0) continue;
+    if (pop.age > pop.life - 0.35 && Math.floor(pop.age * 20) % 2 === 0) continue;
+    const half = textWidth(pop.text) / 2 + 3;
+    const x = clamp(screenX(cam, pop.u, pop.v), half, VW - half);
+    const y = Math.max(24, screenY(cam, pop.v, pop.h) - 12 - Math.round(Math.min(pop.age, 0.8) * 16));
+    drawText(g, pop.text, x, y, pop.color, { align: 'center', outline: '#15131d' });
+  }
+}
+
+// Charge meter floating beside the van.
+function drawChargeMeter(g, s) {
+  if (!s.charge.active) return;
+  const x = screenX(cam, s.van.u - CONFIG.van.width / 2 - 9, s.van.v) - 6, y = screenY(cam, s.van.v) - 34;
+  const t = s.charge.t, hgt = 30, fill = Math.round(t * (hgt - 2));
+  rect(g, '#15131d', x - 1, y - 1, 8, hgt + 2);
+  rect(g, '#34303f', x, y, 6, hgt);
+  rect(g, t < 0.4 ? '#5ad15a' : t < 0.75 ? '#f2c43a' : '#f0553a', x + 1, y + hgt - 1 - fill, 4, fill);
+  rect(g, 'rgba(255,255,255,0.4)', x + 1, y + hgt - 1 - fill, 1, fill);
+  for (const k of [0.25, 0.5, 0.75]) rect(g, '#15131d', x + 3, y + hgt - 1 - Math.round(k * (hgt - 2)), 3, 1);
+  if (t >= 1 && Math.floor(s.time * 10) % 2 === 0) rect(g, '#ffffff', x, y, 6, 1);
+}
+
+function lowerBound(list, v) {
+  let lo = 0, hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid].v < v) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+export function drawScene(g, s) {
+  const world = s.world;
+  cam.x = s.cam.x;
+  cam.y = s.cam.y;
+  if (s.shake > 0) {
+    const amp = Math.min(3, Math.ceil(s.shake * 12));
+    cam.x += Math.round((s.fxRand() - 0.5) * 2 * amp);
+    cam.y += Math.round((s.fxRand() - 0.5) * 2 * amp);
+  }
+  drawGround(g, world, cam);
+
+  items.length = 0;
+  const vTop = -2 * cam.y + 80;              // a little beyond the top edge
+  const vBot = -2 * (cam.y + VH) - 140;      // tall things below the bottom edge still show
+
+  for (const h of world.houses) {
+    if (h.bv1 < vBot || h.bv0 > vTop) continue;
+    items.push({ key: depth(L.frontU, h.bv1), draw: drawHouseItem, ref: h });
+  }
+  const decor = world.decor;
+  for (let i = lowerBound(decor, vBot); i < decor.length && decor[i].v <= vTop; i++) {
+    items.push({ key: depth(decor[i].u, decor[i].v), draw: drawDecorItem, ref: decor[i] });
+  }
+  items.push({ key: depth(s.van.u, s.van.v), draw: drawVanItem, ref: null });
+  for (const p of s.packages) items.push({ key: depth(p.u, p.v) - 3, draw: drawPackageItem, ref: p });
+  for (const o of s.traffic.obstacles) {
+    if (o.v > vBot && o.v < vTop) items.push({ key: depth(o.u, o.v), draw: drawObstacleItem, ref: o });
+  }
+  for (const dog of s.dogs) items.push({ key: depth(dog.u, dog.v), draw: drawDogItem, ref: dog });
+  if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
+
+  items.sort((a, b) => b.key - a.key);
+  for (const it of items) it.draw(g, s, it.ref);
+
+  drawMarkers(g, s);
+  drawParticles(g, s);
+  drawPopups(g, s);
+  drawChargeMeter(g, s);
+}

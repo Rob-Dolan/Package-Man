@@ -1,0 +1,263 @@
+// House sprite. Drawn from the house's data (colours, roof type, porch, door,
+// windows, driveway), so every house on a route looks different.
+//
+// (ox, oy) is the screen position of the house's near front corner at ground
+// level. Local coordinates: du into the lot, dv along the street, h up.
+
+import { CONFIG } from '../../config.js';
+import { quad, tri, seg, rect, px, shade, box, makeP } from '../pixel.js';
+import { rng } from '../../util.js';
+
+const MAX_PD = Math.max(...Object.values(CONFIG.porches).map((p) => p.depth));
+const GLASS = '#84bde0', GLASS_HI = '#cdeaf8', GLASS_DK = '#4f88b0', HOLE = '#1a1f2e';
+const FOUND = '#8d8b86';
+const EAVE = 3;
+
+// Size of the canvas a house needs, and where its origin sits inside it.
+export function houseMetrics(h) {
+  const half = Math.ceil(h.bodyLen / 2);
+  const left = half + MAX_PD + 12;
+  const top = half + h.wallH + h.roof.rise + 20;
+  return { w: left + h.depth + 8, h: top + 6, ox: left, oy: top };
+}
+
+export function drawHouse(g, ox, oy, h) {
+  const P = makeP(ox, oy);
+  const d = h.def;
+  const D = h.depth, Ln = h.bodyLen, H = h.wallH, R = h.roof.rise, type = h.roof.type;
+  const wallF = d.wall, wallN = shade(d.wall, 0.8);
+  const trim = d.trim, trimDk = shade(d.trim, 0.8);
+  const accent = d.accent || d.door;
+  const lv = (v) => v - h.bv0;
+  const ph = h.porch.height, PD = h.porch.depth;
+
+  // ---- walls ---------------------------------------------------------------
+  quad(g, wallN, P(0, 0, 0), P(D, 0, 0), P(D, 0, H), P(0, 0, H));
+  quad(g, wallF, P(0, 0, 0), P(0, Ln, 0), P(0, Ln, H), P(0, 0, H));
+  if (type === 'gableSide') tri(g, wallN, P(0, 0, H), P(D, 0, H), P(D / 2, 0, H + R));
+  if (type === 'gableFront') tri(g, wallF, P(0, 0, H), P(0, Ln, H), P(0, Ln / 2, H + R));
+
+  if (d.material === 'siding') {
+    const cF = shade(wallF, 0.93), cN = shade(wallN, 0.9);
+    for (let k = 4; k < H + R; k += 4) {
+      if (k <= H) {
+        seg(g, cN, P(1, 0, k), P(D - 1, 0, k));
+        seg(g, cF, P(0, 2, k), P(0, Ln, k));
+      } else if (type === 'gableSide') {
+        const a = ((k - H) / R) * (D / 2) + 2;
+        seg(g, cN, P(a, 0, k), P(D - a, 0, k));
+      } else if (type === 'gableFront') {
+        const a = ((k - H) / R) * (Ln / 2) + 4;
+        seg(g, cF, P(0, a, k), P(0, Ln - a, k));
+      }
+    }
+  } else if (d.material === 'brick') {
+    const mF = shade(wallF, 0.82), mN = shade(wallN, 0.84), hiF = shade(wallF, 1.1);
+    for (let k = 3; k <= H; k += 3) {
+      seg(g, mN, P(1, 0, k), P(D - 1, 0, k));
+      seg(g, mF, P(0, 2, k), P(0, Ln, k));
+      const off = (k / 3) & 1 ? 3 : 0;
+      for (let x = 1 + off; x < D - 1; x += 6) rect(g, mN, ox + x, oy - k + 1, 1, 2);
+      for (let dv = 4 + off * 2; dv < Ln; dv += 12) {
+        const q = P(0, dv, k);
+        rect(g, mF, q[0], q[1] + 1, 1, 2);
+        if (((dv + k) & 7) === 0) px(g, hiF, q[0] + 2, q[1] + 2);
+      }
+    }
+  } else {
+    const rand = rng(900 + h.index);
+    const cF = shade(wallF, 0.93), cN = shade(wallN, 0.9);
+    for (let i = 0; i < 46; i++) px(g, cN, ox + 1 + rand() * (D - 2), oy - 2 - rand() * (H - 3));
+    for (let i = 0; i < 60; i++) {
+      const a = Math.floor(rand() * (Ln / 2 - 1));
+      px(g, cF, ox - 1 - a, oy - 3 - a - rand() * (H - 3));
+    }
+  }
+
+  // foundation, corner board, shade under the eaves
+  quad(g, shade(FOUND, 0.86), P(0, 0, 0), P(D, 0, 0), P(D, 0, 2), P(0, 0, 2));
+  quad(g, FOUND, P(0, 0, 0), P(0, Ln, 0), P(0, Ln, 2), P(0, 0, 2));
+  if (type !== 'gableFront' && type !== 'flat') {
+    quad(g, shade(wallF, 0.84), P(0, 0, H - 2), P(0, Ln, H - 2), P(0, Ln, H), P(0, 0, H));
+  }
+  if (type === 'gableFront' || type === 'hip') {
+    quad(g, shade(wallN, 0.84), P(0, 0, H - 2), P(D, 0, H - 2), P(D, 0, H), P(0, 0, H));
+  }
+  seg(g, trim, P(0, 0, 1), P(0, 0, H));
+  if (d.stories === 2) {
+    seg(g, trimDk, P(1, 0, 24), P(D - 1, 0, 24));
+    seg(g, trim, P(0, 2, 24), P(0, Ln, 24));
+  }
+
+  // ---- side windows (decorative) -------------------------------------------
+  const sideWindow = (cx, h0) => {
+    const x0 = ox + cx - 6, y0 = oy - h0 - 12;
+    rect(g, trimDk, x0 - 1, y0 - 1, 14, 14);
+    rect(g, GLASS_DK, x0, y0, 12, 12);
+    rect(g, GLASS, x0, y0 + 7, 12, 5);
+    seg(g, GLASS_HI, [x0 + 1, y0 + 5], [x0 + 5, y0 + 1]);
+    seg(g, GLASS_HI, [x0 + 4, y0 + 6], [x0 + 8, y0 + 2]);
+    rect(g, trimDk, x0 + 6, y0, 1, 12);
+    rect(g, trimDk, x0, y0 + 6, 12, 1);
+    rect(g, shade(trimDk, 0.85), x0 - 2, y0 + 13, 16, 1);
+  };
+  sideWindow(Math.round(D * 0.3), 10);
+  sideWindow(Math.round(D * 0.7), 10);
+  if (d.stories === 2) { sideWindow(Math.round(D * 0.3), 30); sideWindow(Math.round(D * 0.7), 30); }
+  if (type === 'gableSide') {                       // attic vent
+    rect(g, trimDk, ox + D / 2 - 3, oy - H - 7, 6, 5);
+    rect(g, shade(wallN, 0.6), ox + D / 2 - 2, oy - H - 6, 4, 3);
+  }
+
+  // ---- front wall: windows, garage, door -----------------------------------
+  const frontWindow = (a, b, h0, h1, broken) => {
+    quad(g, trim, P(0, a - 2, h0 - 2), P(0, b + 2, h0 - 2), P(0, b + 2, h1 + 1), P(0, a - 2, h1 + 1));
+    quad(g, broken ? HOLE : GLASS, P(0, a, h0), P(0, b, h0), P(0, b, h1), P(0, a, h1));
+    const m = (a + b) / 2, hm = (h0 + h1) / 2;
+    if (broken) {
+      for (const [dv, hh] of [[a + 2, h0 + 1], [a + 4, h0 + 2], [b - 2, h1 - 2], [b - 4, h1 - 1], [m, h1 - 1], [a + 2, h1 - 3], [b - 2, h0 + 2]]) {
+        const q = P(0, dv, hh);
+        px(g, GLASS_HI, q[0], q[1]);
+      }
+    } else {
+      quad(g, GLASS_HI, P(0, m, hm), P(0, b, hm), P(0, b, h1), P(0, m, h1));
+      quad(g, GLASS_DK, P(0, a, h0), P(0, m, h0), P(0, m, h0 + 3), P(0, a, h0 + 3));
+      seg(g, trim, P(0, m + 1, h0 + 1), P(0, m + 1, h1));
+      seg(g, trim, P(0, a + 2, hm + 1), P(0, b, hm + 1));
+    }
+    if (d.accent && b - a > 12) {                   // shutters
+      quad(g, accent, P(0, a - 8, h0 - 1), P(0, a - 3, h0 - 1), P(0, a - 3, h1), P(0, a - 8, h1));
+      quad(g, accent, P(0, b + 3, h0 - 1), P(0, b + 8, h0 - 1), P(0, b + 8, h1), P(0, b + 3, h1));
+    }
+    seg(g, shade(trim, 0.78), P(0, a - 2, h0 - 2), P(0, b + 4, h0 - 2));
+  };
+  for (const w of h.windows) frontWindow(lv(w.v0), lv(w.v1), w.h0, w.h1, w.broken);
+  if (d.stories === 2) {
+    for (const w of h.windows) frontWindow(lv(w.v0), lv(w.v1), 29, 41, false);
+    const dc = lv((h.door.v0 + h.door.v1) / 2);
+    frontWindow(dc - 6, dc + 6, 30, 41, false);
+  }
+
+  if (h.driveway) {
+    const g0 = lv(h.driveway.v0), g1 = lv(h.driveway.v1);
+    quad(g, trimDk, P(0, g0 - 2, 0), P(0, g1 + 2, 0), P(0, g1 + 2, 21), P(0, g0 - 2, 21));
+    quad(g, '#ebe8de', P(0, g0, 0), P(0, g1, 0), P(0, g1, 19), P(0, g0, 19));
+    for (const k of [5, 10, 15]) seg(g, '#c6c2b6', P(0, g0 + 2, k), P(0, g1, k));
+    quad(g, GLASS_DK, P(0, g0 + 4, 15), P(0, g1 - 4, 15), P(0, g1 - 4, 18), P(0, g0 + 4, 18));
+  }
+
+  const d0 = lv(h.door.v0), d1 = lv(h.door.v1);
+  quad(g, trim, P(0, d0 - 2, ph), P(0, d1 + 2, ph), P(0, d1 + 2, ph + 21), P(0, d0 - 2, ph + 21));
+  quad(g, d.door, P(0, d0, ph), P(0, d1, ph), P(0, d1, ph + 19), P(0, d0, ph + 19));
+  quad(g, shade(d.door, 0.78), P(0, d0 + 2, ph + 2), P(0, d1 - 2, ph + 2), P(0, d1 - 2, ph + 9), P(0, d0 + 2, ph + 9));
+  quad(g, GLASS, P(0, d0 + 2, ph + 12), P(0, d1 - 2, ph + 12), P(0, d1 - 2, ph + 17), P(0, d0 + 2, ph + 17));
+  { const q = P(0, d0 + 4, ph + 10); px(g, '#f4d76a', q[0], q[1]); }
+  { const q = P(0, d1 + 6, ph + 16); px(g, '#fff0b0', q[0], q[1]); px(g, '#e8b84a', q[0], q[1] + 1); }
+
+  // awning over the door
+  const aw0 = d0 - 4, aw1 = d1 + 4;
+  quad(g, accent, P(-7, aw0, ph + 19), P(-7, aw1, ph + 19), P(0, aw1, ph + 24), P(0, aw0, ph + 24));
+  for (let dv = aw0 + 4; dv < aw1; dv += 8) {
+    quad(g, shade(accent, 1.45), P(-7, dv, ph + 19), P(-7, dv + 4, ph + 19), P(0, dv + 4, ph + 24), P(0, dv, ph + 24));
+  }
+  seg(g, shade(accent, 0.7), P(-7, aw0 + 2, ph + 19), P(-7, aw1, ph + 19));
+
+  // ---- porch ---------------------------------------------------------------
+  const p0 = lv(h.porch.v0), p1 = lv(h.porch.v1), deck = h.porch.deck;
+  const w0 = lv(h.walk.v0), w1 = lv(h.walk.v1);
+  box(g, P, -PD - 4, w0, 0, 4, w1 - w0, 2, '#d8d3c8', '#a8a397', '#bcb7ab');
+  box(g, P, -PD, p0, 0, PD, p1 - p0, ph, deck, shade(deck, 0.62), shade(deck, 0.76));
+  for (let dv = p0 + 6; dv < p1; dv += 6) seg(g, shade(deck, 0.88), P(-PD + 1, dv, ph), P(-1, dv, ph));
+  seg(g, shade(deck, 1.2), P(-PD, p0 + 2, ph), P(-PD, p1, ph));
+  quad(g, accent, P(-9, d0 + 2, ph), P(-3, d0 + 2, ph), P(-3, d1 - 2, ph), P(-9, d1 - 2, ph));
+  quad(g, shade(accent, 1.35), P(-8, d0 + 4, ph), P(-4, d0 + 4, ph), P(-4, d1 - 4, ph), P(-8, d1 - 4, ph));
+
+  if (h.porch.rail) {
+    for (const dv of [p1 - 1, p0 + 1]) {
+      const a = P(-PD + 1, dv, ph), b = P(-1, dv, ph);
+      rect(g, trimDk, a[0], a[1] - 7, b[0] - a[0] + 1, 1);
+      for (let x = a[0] + 3; x < b[0]; x += 3) rect(g, trimDk, x, a[1] - 6, 1, 6);
+      rect(g, trim, a[0], a[1] - 11, 2, 11);
+      rect(g, shade(trim, 1.2), a[0], a[1] - 12, 2, 1);
+    }
+  } else if (p1 - p0 >= 36) {           // planters, where there is room beside the door
+    for (const dv of [p1 - 9, p0 + 3]) {
+      box(g, P, -PD + 2, dv, ph, 6, 6, 4, '#4a8f3e', shade(accent, 0.9), shade(accent, 0.7));
+      const q = P(-PD + 5, dv + 3, ph + 6);
+      rect(g, '#3f8a3c', q[0] - 2, q[1] - 2, 5, 3);
+      rect(g, '#63b24e', q[0] - 1, q[1] - 3, 3, 2);
+      px(g, '#f6d24a', q[0], q[1] - 3);
+      px(g, '#f08ab0', q[0] + 2, q[1] - 1);
+    }
+  }
+
+  // ---- roof ----------------------------------------------------------------
+  const rc = h.roof.color;
+  const lit = shade(rc, 1.14), mid = rc, drk = shade(rc, 0.74), ridge = shade(rc, 1.34);
+  const litLn = shade(rc, 0.98), midLn = shade(rc, 0.86), drkLn = shade(rc, 0.62);
+  const lerpP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const e = EAVE;
+
+  if (type === 'gableSide') {
+    const s = R / (D / 2), He = H - e * s, top = H + R;
+    quad(g, drk, P(D / 2, -e, top), P(D / 2, Ln + e, top), P(D + e, Ln + e, He), P(D + e, -e, He));
+    quad(g, lit, P(-e, -e, He), P(-e, Ln + e, He), P(D / 2, Ln + e, top), P(D / 2, -e, top));
+    for (let k = 1; k < 5; k++) {
+      const t = k / 5;
+      seg(g, litLn, P(-e + t * (D / 2 + e), 0, He + t * (top - He)), P(-e + t * (D / 2 + e), Ln + e, He + t * (top - He)));
+      seg(g, drkLn, P(D / 2 + t * (D / 2 + e), 0, top - t * (top - He)), P(D / 2 + t * (D / 2 + e), Ln + e, top - t * (top - He)));
+    }
+    seg(g, ridge, P(D / 2, 0, top), P(D / 2, Ln + e, top));
+    seg(g, trim, P(-e, -e, He), P(D / 2, -e, top));
+    seg(g, trimDk, P(D / 2, -e, top), P(D + e, -e, He));
+    seg(g, trim, P(-e, 0, He), P(-e, Ln + e, He));
+    box(g, P, D / 2 + 8, Math.round(Ln * 0.62), H + R * 0.35, 8, 10, R * 0.65 + 8, '#3a3436', '#b06a52', '#8e5240');
+  } else if (type === 'gableFront') {
+    const s = R / (Ln / 2), He = H - e * s, top = H + R;
+    quad(g, lit, P(-e, Ln / 2, top), P(D + e, Ln / 2, top), P(D + e, Ln + e, He), P(-e, Ln + e, He));
+    box(g, P, Math.round(D * 0.62), Ln / 2 - 22, H + R * 0.4, 8, 10, R * 0.6 + 8, '#3a3436', '#b06a52', '#8e5240');
+    quad(g, mid, P(-e, -e, He), P(D + e, -e, He), P(D + e, Ln / 2, top), P(-e, Ln / 2, top));
+    for (let k = 1; k < 7; k++) {
+      const t = k / 7;
+      const a = P(-e + 1, -e + t * (Ln / 2 + e), He + t * (top - He)), b = P(D + e - 1, -e + t * (Ln / 2 + e), He + t * (top - He));
+      seg(g, midLn, a, b);
+      for (let x = Math.round(a[0]) + (k & 1 ? 2 : 5); x < b[0]; x += 6) px(g, midLn, x, Math.round(a[1]) - 1);
+    }
+    seg(g, ridge, P(-e + 1, Ln / 2, top), P(D + e - 1, Ln / 2, top));
+    seg(g, trim, P(-e, -e, He), P(-e, Ln / 2, top));
+    seg(g, trim, P(-e, Ln / 2, top), P(-e, Ln + e, He));
+    seg(g, trimDk, P(-e, -e, He), P(D + e, -e, He));
+  } else if (type === 'hip') {
+    const ins = Math.min(D / 2, Ln / 2 - 8), He = H - 1, top = H + R;
+    const A = P(-e, -e, He), B = P(D + e, -e, He), Cc = P(D + e, Ln + e, He), Dd = P(-e, Ln + e, He);
+    const R1 = P(D / 2, ins, top), R2 = P(D / 2, Ln - ins, top);
+    tri(g, lit, Dd, Cc, R2);
+    quad(g, drk, B, Cc, R2, R1);
+    quad(g, lit, A, Dd, R2, R1);
+    tri(g, mid, A, B, R1);
+    for (let k = 1; k < 5; k++) {
+      const t = k / 5;
+      seg(g, litLn, lerpP(A, R1, t), lerpP(Dd, R2, t));
+      seg(g, midLn, lerpP(A, R1, t), lerpP(B, R1, t));
+      seg(g, drkLn, lerpP(B, R1, t), lerpP(Cc, R2, t));
+    }
+    seg(g, ridge, A, R1);
+    seg(g, ridge, R1, R2);
+    seg(g, drkLn, B, R1);
+    seg(g, trim, A, Dd);
+    seg(g, trimDk, A, B);
+    box(g, P, D / 2 + 2, Math.round(Ln / 2) - 4, top - 4, 8, 10, 11, '#3a3436', '#b06a52', '#8e5240');
+  } else {
+    const T = H + 3;
+    quad(g, shade(wallF, 1.08), P(-1, -1, H), P(-1, Ln + 1, H), P(-1, Ln + 1, T), P(-1, -1, T));
+    quad(g, shade(wallN, 1.06), P(-1, -1, H), P(D + 1, -1, H), P(D + 1, -1, T), P(-1, -1, T));
+    seg(g, accent, P(-1, 1, H), P(-1, Ln + 1, H));
+    seg(g, shade(accent, 0.8), P(0, -1, H), P(D + 1, -1, H));
+    quad(g, shade(rc, 1.12), P(-1, -1, T), P(D + 1, -1, T), P(D + 1, Ln + 1, T), P(-1, Ln + 1, T));
+    quad(g, shade(rc, 0.8), P(3, 3, T), P(D - 3, 3, T), P(D - 3, Ln - 3, T), P(3, Ln - 3, T));
+    quad(g, GLASS, P(12, 18, T), P(28, 18, T), P(28, 44, T), P(12, 44, T));
+    quad(g, GLASS_HI, P(12, 18, T), P(20, 18, T), P(20, 30, T), P(12, 30, T));
+    box(g, P, Math.round(D * 0.55), Math.round(Ln * 0.58), T - 1, 13, 16, 6, '#cfd2d8', '#b1b5bd', '#8f939c');
+    { const q = P(D * 0.55 + 6, Ln * 0.58 + 8, T + 5); rect(g, '#6c7078', q[0] - 2, q[1] - 2, 4, 3); }
+  }
+}

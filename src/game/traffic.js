@@ -1,0 +1,86 @@
+// Obstacles: cars parked at the curb, trash cans in the gutter, and oncoming
+// traffic in the left lane. A collision stalls the van and costs points, but
+// never ends the route.
+
+import { CONFIG } from '../config.js';
+import { popup } from './deliveries.js';
+import { crashDebris, dustPuff } from './particles.js';
+
+export function createTraffic(world) {
+  const T = CONFIG.traffic;
+  const obstacles = [], triggers = [];
+  for (const o of world.obstacles) {
+    if (o.type === 'parkedCar') {
+      obstacles.push({ kind: 'car', oncoming: false, u: T.parkedU, v: o.v, w: T.carWidth, len: T.carLength, color: o.color, hit: false });
+    } else if (o.type === 'trashCan') {
+      obstacles.push({ kind: 'can', u: T.trashCanU, v: o.v, w: T.trashCanSize, len: T.trashCanSize * 2, hit: false, vu: 0, vv: 0 });
+    } else if (o.type === 'oncoming') {
+      triggers.push({ v: o.v, color: o.color, speed: o.speed ?? T.oncomingSpeed, fired: false });
+    }
+  }
+  triggers.sort((a, b) => a.v - b.v);
+  return { obstacles, triggers };
+}
+
+function overlaps(van, o, slackU, slackV) {
+  return Math.abs(van.u - o.u) < (CONFIG.van.width + o.w) / 2 - slackU
+    && Math.abs(van.v - o.v) < (CONFIG.van.length + o.len) / 2 - slackV;
+}
+
+function crash(s, o) {
+  const C = CONFIG.collision, van = s.van;
+  van.stall = C.stallSeconds;
+  van.grace = C.stallSeconds + C.graceSeconds;
+  van.speed = 0;
+  o.hit = true;
+  s.charge.active = false;
+  s.charge.t = 0;
+  s.score.penalties += CONFIG.scoring.collision;
+  s.score.collisions++;
+  s.shake = Math.max(s.shake, 0.35);
+  popup(s, `${CONFIG.scoring.collision} CRASH!`, '#ff8a7a', { u: van.u, v: van.v + 10, h: 26 });
+  crashDebris(s, (van.u + o.u) / 2, (van.v + o.v) / 2);
+  s.events.push({ type: 'crash' });
+  if (o.kind === 'can') {
+    o.vu = 55;
+    o.vv = 90;
+  } else if (o.oncoming) {
+    o.wait = C.stallSeconds + 0.4;
+  }
+}
+
+export function updateTraffic(s, dt) {
+  const T = CONFIG.traffic, van = s.van, tr = s.traffic;
+
+  // Oncoming cars appear ahead as the van reaches their trigger points.
+  for (const t of tr.triggers) {
+    if (t.fired || van.v < t.v) continue;
+    t.fired = true;
+    tr.obstacles.push({
+      kind: 'car', oncoming: true, u: T.oncomingU, v: van.v + T.spawnAhead,
+      w: T.carWidth, len: T.carLength, color: t.color, speed: t.speed, hit: false, wait: 0, honked: false,
+    });
+  }
+
+  const vanStopped = s.mode === 'onFoot' || van.stall > 0;
+  for (let i = tr.obstacles.length - 1; i >= 0; i--) {
+    const o = tr.obstacles[i];
+    if (o.oncoming) {
+      if (o.wait > 0) o.wait -= dt;
+      const gap = o.v - van.v;
+      const inPath = Math.abs(van.u - o.u) < (CONFIG.van.width + o.w) / 2 + 2;
+      const blocked = vanStopped && inPath && gap > 0 && gap < 95;   // waits behind a stopped van
+      if (blocked && !o.honked) { o.honked = true; s.events.push({ type: 'honk' }); }
+      o.braking = blocked || o.wait > 0;
+      if (!o.braking) o.v -= o.speed * dt;
+      if (gap < -420) { tr.obstacles.splice(i, 1); continue; }
+    } else if (o.kind === 'can' && (o.vu || o.vv)) {
+      o.u += o.vu * dt;
+      o.v += o.vv * dt;
+      const sp = Math.hypot(o.vu, o.vv), loss = 260 * dt;
+      if (sp <= loss) { o.vu = o.vv = 0; } else { o.vu *= (sp - loss) / sp; o.vv *= (sp - loss) / sp; }
+      if (s.fxRand() < 0.3) dustPuff(s, o.u, o.v, 0, 1);
+    }
+    if (s.mode === 'driving' && van.stall <= 0 && van.grace <= 0 && !o.hit && overlaps(van, o, 2, 4)) crash(s, o);
+  }
+}

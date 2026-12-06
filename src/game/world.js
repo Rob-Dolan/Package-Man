@@ -1,0 +1,213 @@
+// Turns route data into the street the game plays on: house geometry,
+// scoring zones, scenery positions, and the world-to-screen projection.
+
+import { CONFIG } from '../config.js';
+import { clamp, even, rng, vnoise } from '../util.js';
+
+const W = CONFIG.world;
+
+// Street cross-section boundaries (u), derived from config.
+export const LAYOUT = (() => {
+  const roadRight = W.laneWidth * 2;
+  const sidewalkU0 = roadRight + W.curbWidth;
+  const lawnU0 = sidewalkU0 + W.sidewalkWidth;
+  const frontU = lawnU0 + W.frontYardDepth;
+  const houseDepth = 76;
+  const fenceU = frontU + houseDepth + W.backyardDepth;
+  return { roadRight, sidewalkU0, lawnU0, frontU, houseDepth, fenceU, parkU: -22 };
+})();
+
+const HOUSE_DEFAULTS = {
+  lot: 150, body: 96, stories: 1,
+  wall: '#ead9b0', material: 'siding', trim: '#f6f1e4', door: '#7b2d26', accent: null,
+  roof: 'gableSide', roofColor: '#7a3b34',
+  deck: '#b98f62', walk: 'stone', lawn: 0,
+};
+const ROOF_RISE = { gableSide: 16, gableFront: 18, hip: 14, flat: 0 };
+
+// --- projection -------------------------------------------------------------
+// World (u, v, h) to screen. Rows are snapped first so the whole scene moves in
+// step with the camera and nothing shimmers while scrolling.
+export const rowOf = (v) => Math.round(-0.5 * v);
+export const screenX = (cam, u, v) => Math.round(u) + rowOf(v) - cam.x;
+export const screenY = (cam, v, h = 0) => rowOf(v) - Math.round(h) - cam.y;
+
+export function setCamera(cam, vanV) {
+  cam.y = rowOf(vanV) - CONFIG.view.anchorY;
+  cam.x = cam.y + CONFIG.view.anchorY - CONFIG.view.anchorX;
+}
+
+// --- park scenery on the far side of the street (shared with the renderer) --
+export const parkPathCenter = (v) => -84 + 30 * Math.sin(v / 150) + 10 * Math.sin(v / 47);
+export const parkPond = (u, v) => (u < -44 ? vnoise(u / 64 + 31.7, v / 128 + 9.3) : 0);
+export const POND_LEVEL = 0.72;
+
+// --- world building ---------------------------------------------------------
+export function buildWorld(route) {
+  const rand = rng(route.seed ?? 1);
+  const houses = [];
+  let v = W.startGap;
+
+  route.houses.forEach((raw, index) => {
+    const def = { ...HOUSE_DEFAULTS, ...raw };
+    const v0 = v, v1 = v + def.lot;
+    const bv0 = even(v0 + (def.lot - def.body) / 2);
+    const bv1 = bv0 + def.body;
+
+    // The porch type sets its size: width along the street, depth out from the wall.
+    const porchDef = { at: 0.5, type: 'standard', rail: true, ...(raw.porch || {}) };
+    const size = CONFIG.porches[porchDef.type];
+    if (!size) throw new Error(`Route "${route.id}", house ${index}: unknown porch type "${porchDef.type}"`);
+    const pv0 = clamp(even(bv0 + porchDef.at * def.body - size.width / 2), bv0 + 2, bv1 - size.width - 2);
+    const porch = {
+      type: porchDef.type,
+      v0: pv0, v1: pv0 + size.width,
+      u0: LAYOUT.frontU - size.depth, depth: size.depth,
+      rail: porchDef.rail, deck: def.deck, height: 3,
+    };
+
+    const doorC = even((porch.v0 + porch.v1) / 2);
+    const door = { v0: doorC - 6, v1: doorC + 6 };
+    const walk = { v0: door.v0 - 2, v1: door.v1 + 2, style: def.walk };
+
+    let driveway = null;
+    if (def.driveway === 'near') driveway = { v0: bv0 + 4, v1: bv0 + 32 };
+    if (def.driveway === 'far') driveway = { v0: bv1 - 32, v1: bv1 - 4 };
+
+    const overlaps = (a0, a1, b) => b && a0 < b.v1 + 3 && a1 > b.v0 - 3;
+    const windows = (raw.windows || [0.15, 0.85])
+      .map((f) => {
+        const c = clamp(even(bv0 + f * def.body), bv0 + 12, bv1 - 12);
+        return { v0: c - 8, v1: c + 8, h0: 11, h1: 24, broken: false };
+      })
+      .filter((w) => !overlaps(w.v0, w.v1, door) && !overlaps(w.v0, w.v1, driveway));
+
+    houses.push({
+      index, def, v0, v1, bv0, bv1,
+      bodyLen: def.body,
+      depth: LAYOUT.houseDepth,
+      wallH: def.stories === 2 ? 46 : 30,
+      roof: { type: def.roof, rise: ROOF_RISE[def.roof] ?? 16, color: def.roofColor },
+      porch, door, walk, driveway, windows,
+      deliver: !!raw.deliver,
+      dog: !!raw.dog,
+      dogSide: raw.dog === 'left' || raw.dog === 'right' ? raw.dog : null,   // null: picked at random each run
+      deliveryIndex: -1,
+      sprite: null,          // cached drawing, cleared when a window breaks
+    });
+    v = v1;
+  });
+
+  const lastHouseV = v;
+  const finishV = even(lastHouseV + W.finishGap);
+  const endV = finishV + W.endGap;
+  const startLineV = even(W.vanStartV + 70);
+
+  const deliveries = houses.filter((h) => h.deliver);
+  deliveries.forEach((h, i) => { h.deliveryIndex = i; });
+
+  const obstacles = (route.obstacles || []).map((o) => {
+    const h = houses[o.house];
+    return { ...o, v: even(h.v0 + o.along * (h.v1 - h.v0)) };
+  });
+
+  // Tutorial cards, in the order the van reaches them.
+  const lessons = (route.lessons || []).map((l) => {
+    const h = l.house == null ? null : houses[l.house];
+    return { ...l, v: h ? even(h.v0 + (l.along ?? 0) * (h.v1 - h.v0)) : 0 };
+  }).sort((a, b) => a.v - b.v);
+
+  function houseAt(vv) {
+    let lo = 0, hi = houses.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const h = houses[mid];
+      if (vv < h.v0) hi = mid - 1;
+      else if (vv >= h.v1) lo = mid + 1;
+      else return h;
+    }
+    return null;
+  }
+
+  return {
+    route, houses, deliveries, obstacles, lessons,
+    decor: buildDecor(houses, rand, lastHouseV, endV),
+    startLineV, finishV, endV, lastHouseV,
+    length: finishV - W.vanStartV,
+    houseAt,
+  };
+}
+
+function buildDecor(houses, rand, lastHouseV, endV) {
+  const out = [];
+  const pick = (list) => list[(rand() * list.length) | 0];
+  const tree = (type, u, v) => out.push({ kind: 'tree', type, variant: (rand() * 4) | 0, u: Math.round(u), v: even(v) });
+
+  for (const h of houses) {
+    for (const t of h.def.trees || []) tree(t.type, t.u, h.v0 + t.at * (h.v1 - h.v0));
+    out.push({ kind: 'mailbox', house: h, u: LAYOUT.lawnU0 + 3, v: h.walk.v1 + 8 });
+    if (rand() < 0.75) {
+      tree(pick(['oak', 'pine', 'birch', 'oak']), LAYOUT.frontU + h.depth + 16 + rand() * 24, h.v0 + 4 + rand() * 12);
+    }
+  }
+
+  // Open fields before the first house and after the last one.
+  const field = (from, to) => {
+    for (let v = from; v < to; v += 26 + rand() * 30) {
+      tree(pick(['oak', 'pine', 'birch', 'bush', 'bush']), LAYOUT.lawnU0 + 14 + rand() * 170, v);
+    }
+  };
+  field(-240, W.startGap - 24);
+  field(lastHouseV + 24, endV);
+
+  // Park across the street.
+  for (let v = -300; v < endV; v += 20 + rand() * 22) {
+    const u = LAYOUT.parkU - 12 - rand() * 200;
+    if (parkPond(u, v) > POND_LEVEL - 0.08) continue;
+    if (Math.abs(u - parkPathCenter(v)) < 13) continue;
+    tree(pick(['oak', 'oak', 'pine', 'birch', 'bush']), u, v);
+  }
+
+  // Street furniture.
+  for (let v = 130; v < endV; v += 330) {
+    out.push({ kind: 'lamp', u: LAYOUT.sidewalkU0 + 2, v: even(v) });
+    out.push({ kind: 'lamp', u: -7, v: even(v + 165) });
+  }
+  for (let v = 300; v < endV; v += 610) out.push({ kind: 'bench', u: -11, v: even(v) });
+  for (let v = 470; v < endV; v += 780) out.push({ kind: 'hydrant', u: LAYOUT.sidewalkU0 + 3, v: even(v) });
+
+  out.sort((a, b) => a.v - b.v);
+  return out;
+}
+
+// --- scoring zones ----------------------------------------------------------
+// Where a package came to rest, relative to a delivery house.
+export function zoneAt(house, u, v) {
+  const p = house.porch;
+  if (u >= p.u0 && u <= LAYOUT.frontU + 1 && v >= p.v0 && v <= p.v1) return 'porch';
+  if (u >= LAYOUT.lawnU0 && u < p.u0 && v >= house.walk.v0 && v <= house.walk.v1) return 'walkway';
+  if (u >= LAYOUT.lawnU0 && u <= LAYOUT.frontU + 1 && v >= house.v0 && v <= house.v1) {
+    // Distance to the porch as the eye sees it (v is drawn at half scale).
+    const du = u < p.u0 ? p.u0 - u : 0;
+    const dv = v < p.v0 ? p.v0 - v : v > p.v1 ? v - p.v1 : 0;
+    if (Math.hypot(du, dv * 0.5) <= CONFIG.scoring.lawnNearRadius) return 'lawn';
+  }
+  return 'miss';
+}
+
+// Height of the ground a package or the driver stands on.
+export function groundHeight(world, u, v) {
+  if (u < LAYOUT.lawnU0 || u > LAYOUT.frontU + 1) return 0;
+  const h = world.houseAt(v);
+  if (h && u >= h.porch.u0 && v >= h.porch.v0 && v <= h.porch.v1) return h.porch.height;
+  return 0;
+}
+
+// Par for the whole route, or (fromV given) for the rest of it from that point.
+export function parSeconds(world, fragileCount, fromV = null) {
+  const P = CONFIG.par;
+  const override = P.overrideSeconds[world.route.id];
+  if (override && fromV == null) return override;
+  const distance = fromV == null ? world.length : world.finishV - fromV;
+  return Math.round(distance / CONFIG.van.cruiseSpeed + P.secondsPerFragile * fragileCount + P.bufferSeconds);
+}

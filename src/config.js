@@ -1,0 +1,157 @@
+// Every tuning value for Package Man lives in this file.
+//
+// Units: the street is measured in world units. Across the street (u) one unit
+// is one screen pixel. Along the street (v) two units are one screen pixel,
+// because the street is drawn foreshortened. Heights are in screen pixels.
+// Speeds are units per second, times are seconds.
+
+export const CONFIG = {
+  view: {
+    width: 384,          // internal resolution, scaled up by whole numbers
+    height: 216,
+    anchorX: 108,        // screen x of the road's left edge on the van's row
+    anchorY: 152,        // screen y of the van's row
+  },
+
+  // The six porch types a house can have, easiest target first. Width runs
+  // along the street, depth is how far the porch reaches out from the front
+  // wall. A route picks one per house with porch: { type: '...' }.
+  porches: {
+    veranda:  { width: 64, depth: 24 },   // easiest: wide and deep
+    deep:     { width: 44, depth: 26 },
+    wide:     { width: 58, depth: 16 },
+    standard: { width: 46, depth: 18 },
+    narrow:   { width: 30, depth: 18 },
+    stoop:    { width: 24, depth: 12 },   // hardest: barely a doorstep
+  },
+
+  // Cross-section of the street, left to right.
+  world: {
+    laneWidth: 48,       // two lanes: left = oncoming traffic, right = ours
+    curbWidth: 3,
+    sidewalkWidth: 13,
+    frontYardDepth: 74,  // sidewalk to the house's front wall (lawn plus porch)
+    backyardDepth: 50,
+    startGap: 250,       // open street before the first house
+    vanStartV: 70,
+    finishGap: 150,      // last house to the finish line
+    endGap: 500,         // street drawn beyond the finish line
+  },
+
+  van: {
+    width: 22,
+    length: 46,
+    height: 17,
+    startU: 70,          // starting position across the road
+    cruiseSpeed: 75,     // no keys held
+    maxSpeed: 165,       // Up held
+    crawlSpeed: 9,       // Down held (never zero, never reverse)
+    accel: 110,          // how fast Up gains speed
+    brake: 260,          // how fast Down sheds speed
+    settle: 100,         // how fast speed drifts back to cruise
+    steerSpeed: 82,      // sideways speed at cruise and above
+    steerSlowFactor: 0.45, // share of steering left when crawling
+  },
+
+  // Throwing. Charge runs 0..1 over chargeSeconds and holds at 1.
+  // Outward and upward launch speeds are blended between tap and full.
+  throw: {
+    chargeSeconds: 1.0,
+    tap: { out: 60, up: 140 },    // high, short lob
+    full: { out: 400, up: 80 },   // hard, flat, long
+    gravity: 520,
+    releaseHeight: 12,
+    inheritForward: 0.6,   // share of the van's forward speed the package keeps
+    cooldown: 0.25,        // minimum time between throws
+  },
+
+  // What a package does after it first touches something.
+  package: {
+    bounceUp: 0.32,        // vertical speed kept on a ground bounce
+    bounceKeep: 0.5,       // sideways speed kept on a ground bounce
+    minBounceSpeed: 55,    // slower landings stop bouncing and slide
+    slideFriction: 330,    // deceleration while sliding
+    wallBounce: 0.22,      // speed kept bouncing off a house wall
+    windowBounce: 0.15,    // speed kept after smashing a window
+    windowBreakCharge: 1,  // charge (0..1) a throw needs to break a window: 1 = top speed only.
+                           // A softer throw that hits a window bounces off like it would off the wall.
+    fenceBounce: 0.3,
+  },
+
+  scoring: {
+    porch: 100,
+    walkway: 50,           // steps or walkway
+    lawn: 25,              // lawn near the porch
+    lawnNearRadius: 30,    // how close to the porch counts as "near"
+    fragilePorch: 250,     // fragile package hand-delivered to the porch
+    fragileBreak: -150,
+    windowBreak: -50,
+    collision: -25,
+    streakStep: 25,        // bonus = streakStep x (streak length - 1)
+    streakCap: 250,
+    timeBonusPerSecond: 20,
+  },
+
+  deliveries: {
+    fragileCount: 3,       // fragile packages per route (never the first)
+  },
+
+  collision: {
+    stallSeconds: 1.5,
+    graceSeconds: 1.6,     // after a stall the van can pass through obstacles
+  },
+
+  // On-foot delivery.
+  foot: {
+    speedAcross: 74,
+    speedAlong: 132,
+    exitOffset: 9,         // how far beside the van the driver steps out
+    reenterMargin: 3,      // touch distance for getting back in
+    stunSeconds: 1.3,      // when a dog catches the driver
+  },
+
+  dog: {
+    speedAcross: 60,
+    speedAlong: 108,
+    alertRadius: 62,       // screen pixels; the dog notices the driver
+    giveUpRadius: 105,
+    catchRadius: 6,
+    restSeconds: 3.5,      // rest after catching the driver or giving up
+    walkwayMargin: 13,     // a dog never crosses its house's front walk; it stops this far short of it.
+                           // Keep it above 2 x catchRadius so the driver cannot be caught while on the walk.
+  },
+
+  traffic: {
+    spawnAhead: 440,       // how far ahead oncoming cars appear
+    oncomingSpeed: 85,
+    carWidth: 20,
+    carLength: 40,
+    oncomingU: 24,         // lane centre for oncoming cars
+    parkedU: 84,           // centre of cars parked at the curb
+    trashCanU: 91,
+    trashCanSize: 8,
+  },
+
+  // Par time. A clean run at cruise speed should finish close to it:
+  //   route length / cruiseSpeed + secondsPerFragile x fragile packages + buffer
+  // Set a number in overrideSeconds[routeId] to hand-pick par for a route.
+  par: {
+    secondsPerFragile: 5,
+    bufferSeconds: 2,
+    overrideSeconds: {},
+  },
+
+  // Tutorial level: each explanation card pauses the game until Enter is pressed.
+  tutorial: {
+    minSeconds: 0.6,         // Enter is ignored for this long, so a card is never skipped by accident
+  },
+
+  audio: {
+    master: 0.7,
+    music: 0.32,
+    sfx: 0.9,
+    engine: 0.16,
+  },
+
+  storageKey: 'package-man.v1',
+};

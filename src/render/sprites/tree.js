@@ -1,0 +1,110 @@
+// Trees and bushes. Each kind has its own draw function; getTree returns a
+// cached canvas plus the anchor point that sits on the ground.
+
+import { disc, ellipse, rect, poly, px, line, shade, makeCanvas, cached } from '../pixel.js';
+import { rng } from '../../util.js';
+
+const GREENS = [
+  { dark: '#2f6b34', mid: '#3f8a3c', light: '#58a848', hi: '#8ccc64' },
+  { dark: '#2a6440', mid: '#38824c', light: '#4fa25c', hi: '#80c87c' },
+  { dark: '#3d6e2c', mid: '#55902f', light: '#74ae3c', hi: '#a8d25c' },
+  { dark: '#35703a', mid: '#4a9440', light: '#66b24c', hi: '#9cd66a' },
+];
+const SHADOW = 'rgba(14,22,34,0.3)';
+
+export function drawOak(g, x, y, variant) {
+  const pal = GREENS[variant % 4];
+  const r = 12 + (variant & 1) * 2;
+  const rand = rng(77 + variant * 13);
+  ellipse(g, SHADOW, x + 7, y, r, 5);
+  rect(g, '#5a3d28', x - 2, y - 12, 5, 12);
+  rect(g, '#7a563a', x - 2, y - 12, 2, 12);
+  rect(g, '#46301f', x + 2, y - 12, 1, 12);
+  const cy = y - 9 - r;
+  const deep = shade(pal.dark, 0.78);
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2 + variant;
+    disc(g, k > 1 && k < 6 ? deep : pal.dark, x + Math.cos(a) * r * 0.78, cy + Math.sin(a) * r * 0.72, Math.round(r * 0.42));
+  }
+  disc(g, pal.dark, x, cy, r - 2);
+  disc(g, pal.mid, x - 2, cy - 2, r - 4);
+  for (let k = 0; k < 5; k++) {
+    const a = Math.PI * (0.85 + k * 0.24);
+    disc(g, pal.mid, x - 2 + Math.cos(a) * (r - 4), cy - 2 + Math.sin(a) * (r - 5), 3);
+  }
+  disc(g, pal.light, x - 4, cy - 5, r - 8);
+  disc(g, pal.light, x + 2, cy - 8, 3);
+  disc(g, pal.light, x - 9, cy - 1, 2);
+  disc(g, pal.hi, x - 6, cy - 7, 2);
+  for (let i = 0; i < 30; i++) {
+    const a = rand() * 6.283, d = rand() * (r - 1);
+    const sx = Math.cos(a) * d, sy = Math.sin(a) * d * 0.9;
+    px(g, sx + sy < -3 ? pal.hi : sx + sy > 4 ? deep : pal.dark, x + sx, cy + sy);
+  }
+}
+
+export function drawPine(g, x, y, variant) {
+  const tiers = 3 + (variant & 1);
+  const dark = '#1f5a3c', mid = '#2c7448', light = '#4a9a5e';
+  ellipse(g, SHADOW, x + 6, y, 9, 4);
+  rect(g, '#5a3d28', x - 1, y - 6, 3, 6);
+  rect(g, '#7a563a', x - 1, y - 6, 1, 6);
+  let w = 11 + (variant >> 1), yb = y - 4;
+  for (let i = 0; i < tiers; i++) {
+    const top = yb - 14;
+    poly(g, dark, [x - w, yb, x + w + 1, yb, x + 0.5, top]);
+    poly(g, mid, [x - w, yb, x + 1, yb, x + 0.5, top]);
+    line(g, light, x - w + 3, yb - 2, x - 1, top + 4);
+    line(g, light, x - w + 6, yb - 2, x, top + 6);
+    for (let k = -w + 1; k <= w; k += 3) px(g, k < 0 ? mid : dark, x + k, yb);
+    w -= 2;
+    yb -= 8;
+  }
+  px(g, light, x, yb - 6 + 8);
+}
+
+export function drawBirch(g, x, y, variant) {
+  const pal = { dark: '#5f8f2e', mid: '#7fae3a', light: '#a2c94e', hi: '#cde47c' };
+  ellipse(g, SHADOW, x + 5, y, 8, 3);
+  rect(g, '#e8e4d8', x - 1, y - 17, 3, 17);
+  rect(g, '#bcb7a9', x + 1, y - 17, 1, 17);
+  for (const dy of [4, 9, 13]) px(g, '#4a4640', x - 1 + (dy & 1), y - dy);
+  const cy = y - 22 - (variant & 1);
+  disc(g, pal.dark, x + 1, cy, 8);
+  disc(g, pal.dark, x - 5, cy + 3, 5);
+  disc(g, pal.dark, x + 6, cy + 3, 5);
+  disc(g, pal.mid, x - 1, cy - 1, 6);
+  disc(g, pal.mid, x - 5, cy + 2, 3);
+  disc(g, pal.light, x - 2, cy - 3, 4);
+  disc(g, pal.hi, x - 3, cy - 5, 1);
+  const rand = rng(31 + variant);
+  for (let i = 0; i < 12; i++) px(g, i & 1 ? pal.hi : pal.dark, x - 6 + rand() * 13, cy - 6 + rand() * 12);
+}
+
+export function drawBush(g, x, y, variant) {
+  const pal = GREENS[(variant + 1) % 4];
+  ellipse(g, SHADOW, x + 3, y, 8, 3);
+  disc(g, pal.dark, x, y - 4, 5);
+  disc(g, pal.dark, x + 5, y - 3, 4);
+  disc(g, pal.dark, x - 5, y - 3, 4);
+  disc(g, pal.mid, x - 1, y - 5, 4);
+  disc(g, pal.mid, x - 5, y - 4, 3);
+  disc(g, pal.light, x - 2, y - 6, 2);
+  px(g, pal.hi, x - 3, y - 8);
+  if (variant & 1) {
+    const col = variant & 2 ? '#f08ab0' : '#f6d24a';
+    for (const [dx, dy] of [[-4, -5], [1, -7], [4, -4], [-1, -3], [6, -2]]) px(g, col, x + dx, y + dy);
+  }
+}
+
+const DRAW = { oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush };
+const AX = 26, AY = 56;
+
+// Cached sprite for a tree kind and variant: { canvas, ax, ay }.
+export function getTree(type, variant) {
+  return cached(`tree:${type}:${variant}`, () => {
+    const { canvas, g } = makeCanvas(56, 64);
+    (DRAW[type] || drawOak)(g, AX, AY, variant);
+    return { canvas, ax: AX, ay: AY };
+  });
+}

@@ -1,0 +1,195 @@
+// Full-screen overlays: title menu, tutorial cards, pause and the
+// end-of-route scorecard. Each is drawn on top of the street scene.
+
+import { CONFIG } from '../config.js';
+import { rect, cached, pixmap } from './pixel.js';
+import { drawText, textWidth } from './font.js';
+import { formatScore, formatTime } from './hud.js';
+import { totalScore } from '../game/deliveries.js';
+
+const { width: VW, height: VH } = CONFIG.view;
+const DARK = '#15131d', EDGE = '#3a3650', DIM = '#8f8aa6', TEXT = '#f4f0e6', GOLD = '#ffe36a';
+
+function panel(g, x, y, w, h) {
+  rect(g, 'rgba(12,11,18,0.5)', x + 3, y + 3, w, h);
+  rect(g, 'rgba(21,19,29,0.94)', x, y, w, h);
+  rect(g, EDGE, x, y, w, 1);
+  rect(g, EDGE, x, y + h - 1, w, 1);
+  rect(g, EDGE, x, y, 1, h);
+  rect(g, EDGE, x + w - 1, y, 1, h);
+  rect(g, '#54506e', x + 1, y + 1, w - 2, 1);
+}
+
+// Large two-tone lettering with an outline and drop shadow.
+function bigText(g, text, x, y, scale, top, bottom, outline = '#2a1a10') {
+  const w = textWidth(text, { scale });
+  drawText(g, text, x + scale, y + scale, '#0c0b12', { scale });
+  for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]) {
+    drawText(g, text, x + dx, y + dy, outline, { scale });
+  }
+  drawText(g, text, x, y, top, { scale });
+  g.save();
+  g.beginPath();
+  g.rect(x, y + scale * 4, w, scale * 3);
+  g.clip();
+  drawText(g, text, x, y, bottom, { scale });
+  g.restore();
+  return w;
+}
+
+const blink = (t, rate = 2.2) => Math.floor(t * rate) % 2 === 0;
+
+const BIG_BOX = [
+  '....kkkkkkkkkkkk....',
+  '...kbbbbbttbbbbbk...',
+  '..kbbbbbbttbbbbbbk..',
+  '.kkkkkkkkkkkkkkkkkk.',
+  '.kddddddttttddddddk.',
+  '.kddddddttttddddddk.',
+  '.kddddddddddddddddk.',
+  '.kddddddddddddsdddk.',
+  '.kdddddddddddsssddk.',
+  '.kddddddddddddsdddk.',
+  '.kddddddddddddddddk.',
+  '.kkkkkkkkkkkkkkkkkk.',
+];
+
+// The two choices offered on the title screen, in menu order.
+export const TITLE_CHOICES = [
+  { id: 'tutorial', label: 'OPTIONAL TUTORIAL LEVEL -- FIRST TIMERS' },
+  { id: 'skip', label: "SKIP TUTORIAL -- I'M NO ROOKIE" },
+];
+
+// choice: index into TITLE_CHOICES of the highlighted line.
+export function drawTitle(g, t, high, choice) {
+  rect(g, 'rgba(21,19,29,0.5)', 0, 0, VW, VH);
+  rect(g, 'rgba(21,19,29,0.55)', 0, 28, VW, 76);
+  rect(g, EDGE, 0, 28, VW, 1);
+  rect(g, EDGE, 0, 103, VW, 1);
+
+  const scale = 4;
+  const w1 = textWidth('PACKAGE', { scale }), w2 = textWidth('MAN', { scale });
+  const x = Math.round((VW - (w1 + 16 + w2)) / 2), y = 42;
+  bigText(g, 'PACKAGE', x, y, scale, '#fbf1d0', '#e6c88a');
+  bigText(g, 'MAN', x + w1 + 16, y, scale, '#7fe6d8', '#2fa39a', '#0f3a36');
+
+  const box = cached('title:box', () => pixmap(BIG_BOX, { k: '#5a3a1e', b: '#e8bd7c', d: '#c8944c', t: '#f6ecc8', s: '#2fa39a' }));
+  const bob = Math.round(Math.sin(t * 3) * 2);
+  g.drawImage(box, 14, 14 + bob, 40, 24);
+  g.drawImage(box, VW - 54, 14 - bob, 40, 24);
+
+  drawText(g, 'PORCH-PERFECT DELIVERY, ONE STREET AT A TIME', VW / 2, 84, '#d8d0ea', { align: 'center', font: 'small' });
+
+  TITLE_CHOICES.forEach((c, i) => {
+    const y = 114 + i * 17, picked = i === choice;
+    const w = textWidth(c.label), bw = 258, bx = Math.round((VW - bw) / 2);
+    rect(g, picked ? 'rgba(21,19,29,0.95)' : 'rgba(21,19,29,0.7)', bx, y - 4, bw, 15);
+    if (picked) {
+      rect(g, GOLD, bx, y - 4, bw, 1);
+      rect(g, GOLD, bx, y + 10, bw, 1);
+      rect(g, GOLD, bx, y - 4, 1, 15);
+      rect(g, GOLD, bx + bw - 1, y - 4, 1, 15);
+      if (blink(t, 3)) {
+        drawText(g, '>', bx + 5, y, GOLD);
+        drawText(g, '<', bx + bw - 10, y, GOLD);
+      }
+    }
+    drawText(g, c.label, Math.round((VW - w) / 2), y, picked ? '#fff6c0' : DIM);
+  });
+  drawText(g, 'UP / DOWN: CHOOSE     ENTER: START', VW / 2, 150, '#d8d0ea', { align: 'center', font: 'small', outline: DARK });
+
+  if (high > 0) {
+    const label = `HIGH SCORE ${formatScore(high)}`;
+    const w = textWidth(label);
+    rect(g, 'rgba(21,19,29,0.85)', VW / 2 - w / 2 - 6, 163, w + 12, 13);
+    drawText(g, label, VW / 2, 166, '#8ff0a0', { align: 'center' });
+  }
+  const foot = 'ARROWS: DRIVE   SPACE: THROW   P: PARK   ESC: PAUSE   M: MUTE';
+  const fw = textWidth(foot, { font: 'small' });
+  rect(g, 'rgba(21,19,29,0.85)', VW / 2 - fw / 2 - 5, VH - 16, fw + 10, 10);
+  drawText(g, foot, VW / 2, VH - 13, DIM, { align: 'center', font: 'small' });
+}
+
+// A tutorial card: the game is frozen behind it. `a` is s.tutor.active.
+export function drawLesson(g, a) {
+  rect(g, 'rgba(12,11,18,0.4)', 0, 0, VW, VH);
+  const w = 344, x = Math.round((VW - w) / 2);
+  const h = 54 + a.lines.length * 11, y = 30;
+  panel(g, x, y, w, h);
+
+  const tag = `LESSON ${a.number} OF ${a.total}`;
+  drawText(g, tag, x + 10, y + 7, DIM, { font: 'small' });
+  rect(g, '#2fa39a', x + w - 31, y + 5, 22, 9);
+  drawText(g, 'NEW', x + w - 28, y + 7, '#eafffb', { font: 'small' });
+  bigText(g, a.lesson.title, Math.round((VW - textWidth(a.lesson.title, { scale: 2 })) / 2), y + 13, 2, '#fbf1d0', '#e6c88a');
+
+  a.lines.forEach((line, i) => drawText(g, line, VW / 2, y + 35 + i * 11, TEXT, { align: 'center' }));
+
+  // The card stays up until Enter is pressed.
+  if (blink(a.t)) drawText(g, 'PRESS ENTER TO CONTINUE', VW / 2, y + h - 12, GOLD, { align: 'center' });
+}
+
+export function drawPause(g, t) {
+  rect(g, 'rgba(12,11,18,0.6)', 0, 0, VW, VH);
+  panel(g, VW / 2 - 100, 62, 200, 86);
+  bigText(g, 'PAUSED', Math.round((VW - textWidth('PAUSED', { scale: 3 })) / 2), 72, 3, '#fbf1d0', '#e6c88a');
+  if (blink(t)) drawText(g, 'ESC: RESUME', VW / 2, 106, GOLD, { align: 'center' });
+  drawText(g, 'ARROWS: DRIVE   SPACE: THROW   P: PARK', VW / 2, 124, DIM, { align: 'center', font: 'small' });
+  drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 134, DIM, { align: 'center', font: 'small' });
+}
+
+// info: { high, isNewHigh, nextName }. t is seconds since the scorecard appeared.
+// After the tutorial level the score is not saved and Enter starts `nextName`.
+// Returns how many rows are showing, so the caller can tick as they appear.
+export function drawScorecard(g, s, t, info) {
+  const sc = s.score, total = totalScore(sc);
+  rect(g, 'rgba(12,11,18,0.55)', 0, 0, VW, VH);
+  const px = 62, pw = VW - 124, py = 12, ph = VH - 24;
+  panel(g, px, py, pw, ph);
+  const practice = !!s.route.tutorial;
+  const heading = practice ? 'TUTORIAL COMPLETE' : 'ROUTE COMPLETE';
+  bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 9, 2, '#fbf1d0', '#e6c88a');
+  drawText(g, s.route.name, VW / 2, py + 29, DIM, { align: 'center', font: 'small' });
+
+  const lx = px + 14, rx = px + pw - 14;
+  const shown = Math.max(0, Math.min(6, Math.floor((t - 0.4) / 0.38) + 1));
+  let y = py + 44;
+  const row = (i, label, detail, value, color = TEXT) => {
+    if (i < shown) {
+      drawText(g, label, lx, y, TEXT);
+      if (detail) drawText(g, detail, lx + textWidth(label) + 8, y + 2, DIM, { font: 'small' });
+      drawText(g, value, rx, y, color, { align: 'right' });
+    }
+    y += 14;
+  };
+  const pens = [];
+  if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
+  if (sc.windows) pens.push(`${sc.windows} WINDOW`);
+  if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
+  row(0, 'DELIVERIES', `${sc.delivered} OF ${s.deliveries.length}`, String(sc.delivery));
+  row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
+  row(2, 'TIME BONUS', `${formatTime(s.clock)} / PAR ${formatTime(s.par)}`, `+${sc.timeBonus}`, '#8ff0a0');
+  row(3, 'PENALTIES', pens.join(' ') || 'NONE', String(sc.penalties), sc.penalties < 0 ? '#ff8a7a' : TEXT);
+
+  rect(g, EDGE, lx, y - 2, pw - 28, 1);
+  y += 5;
+  if (shown > 4) {
+    drawText(g, 'TOTAL', lx, y + 4, TEXT);
+    const count = Math.min(1, Math.max(0, (t - 0.4 - 4 * 0.38) / 0.7));
+    bigText(g, formatScore(Math.round(total * count)), rx - textWidth('000000', { scale: 2 }), y, 2, '#fff6c0', GOLD);
+  }
+  y += 24;
+  if (shown > 5) {
+    if (practice) {
+      drawText(g, 'PRACTICE RUN - SCORE NOT SAVED', VW / 2, y, DIM, { align: 'center' });
+    } else {
+      drawText(g, 'HIGH SCORE', lx, y, DIM);
+      drawText(g, formatScore(info.high), rx, y, info.isNewHigh ? '#8ff0a0' : DIM, { align: 'right' });
+      if (info.isNewHigh && blink(t, 4)) drawText(g, 'NEW!', rx - 44, y, GOLD, { align: 'right' });
+    }
+    const again = practice ? `ENTER: START ${info.nextName}` : 'ENTER: PLAY AGAIN';
+    if (blink(t)) drawText(g, again, VW / 2, py + ph - 24, GOLD, { align: 'center' });
+    drawText(g, 'ESC: TITLE SCREEN', VW / 2, py + ph - 12, DIM, { align: 'center', font: 'small' });
+  }
+  return shown;
+}
