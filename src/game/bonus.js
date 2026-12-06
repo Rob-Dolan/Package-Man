@@ -5,7 +5,7 @@
 
 import { CONFIG } from '../config.js';
 import { rng, clamp } from '../util.js';
-import { LAYOUT as L } from './world.js';
+import { LAYOUT as L, onPorch } from './world.js';
 import { throwPackage } from './packages.js';
 import { popup } from './deliveries.js';
 import { glassShatter, successSparkle, crashDebris } from './particles.js';
@@ -128,9 +128,9 @@ export function bonusWindowBroken(s, p, info) {
 export function bonusRest(s, p) {
   if (p.scored) return;
   const house = s.world.houseAt(p.v);
-  const onPorch = house && p.u >= house.porch.u0 && p.u <= L.frontU + 1 && p.v >= house.porch.v0 && p.v <= house.porch.v1;
+  const landedOnPorch = !!house && onPorch(house, p.u, p.v);
   const at = { u: p.u, v: p.v, h: p.h + 6 };
-  if (onPorch) {
+  if (landedOnPorch) {
     s.bonus.porches++;
     s.score.penalties += CONFIG.bonus.porchPenalty;
     popup(s, `${CONFIG.bonus.porchPenalty} DELIVERED! OOPS`, '#ff8a7a', at);

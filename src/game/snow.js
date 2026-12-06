@@ -3,6 +3,7 @@
 // sight and the delivery scores nothing. The shovelled walk and the porch are
 // safe.
 
+import { CONFIG } from '../config.js';
 import { LAYOUT as L } from './world.js';
 import { resolveDelivery } from './deliveries.js';
 import { burst } from './particles.js';
@@ -10,7 +11,7 @@ import { burst } from './particles.js';
 // The two mounds at a house, as ovals on the ground: { u, v, ru, rv }.
 // (The ground renderer draws exactly these, so what you see is what swallows.)
 export function bankShapes(house) {
-  const u0 = L.lawnU0 + 9, u1 = house.porch.u0 - 2;
+  const u0 = L.lawnU0 + 9, u1 = house.porch.u0 - 2 - CONFIG.package.porchOverhang;      // clear of the porch edge
   const u = (u0 + u1) / 2, ru = (u1 - u0) / 2, rv = 15;
   return [
     { u, v: house.walk.v0 - 3 - rv, ru, rv },

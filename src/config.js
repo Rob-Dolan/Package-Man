@@ -73,6 +73,8 @@ export const CONFIG = {
     slideFriction: 330,    // deceleration while sliding
     wallBounce: 0.22,      // speed kept bouncing off a house wall
     windowBounce: 0.15,    // speed kept after smashing a window
+    porchOverhang: 3,      // a package whose middle is this close to the open edges of a porch (half
+                           // its own width) is on the porch: it rests on the deck and scores as porch
     windowBreakCharge: 1,  // charge (0..1) a throw needs to break a window: 1 = top speed only.
                            // A softer throw that hits a window bounces off like it would off the wall.
     fenceBounce: 0.3,

@@ -225,9 +225,16 @@ function buildDecor(houses, rand, lastHouseV, endV, theme) {
 
 // --- scoring zones ----------------------------------------------------------
 // Where a package came to rest, relative to a delivery house.
+// Is this spot on the house's porch? A package half over an open edge of the
+// deck (the street side or either end) counts: it is sitting on the porch.
+export function onPorch(house, u, v) {
+  const p = house.porch, o = CONFIG.package.porchOverhang;
+  return u >= p.u0 - o && u <= LAYOUT.frontU + 1 && v >= p.v0 - o && v <= p.v1 + o;
+}
+
 export function zoneAt(house, u, v) {
   const p = house.porch;
-  if (u >= p.u0 && u <= LAYOUT.frontU + 1 && v >= p.v0 && v <= p.v1) return 'porch';
+  if (onPorch(house, u, v)) return 'porch';
   if (u >= LAYOUT.lawnU0 && u < p.u0 && v >= house.walk.v0 && v <= house.walk.v1) return 'walkway';
   if (u >= LAYOUT.lawnU0 && u <= LAYOUT.frontU + 1 && v >= house.v0 && v <= house.v1) {
     // Distance to the porch as the eye sees it (v is drawn at half scale).
@@ -242,8 +249,7 @@ export function zoneAt(house, u, v) {
 export function groundHeight(world, u, v) {
   if (u < LAYOUT.lawnU0 || u > LAYOUT.frontU + 1) return 0;
   const h = world.houseAt(v);
-  if (h && u >= h.porch.u0 && v >= h.porch.v0 && v <= h.porch.v1) return h.porch.height;
-  return 0;
+  return h && onPorch(h, u, v) ? h.porch.height : 0;
 }
 
 // Par for the whole route, or (fromV given) for the rest of it from that point.

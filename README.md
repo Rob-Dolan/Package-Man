@@ -114,8 +114,8 @@ reverses. On foot, walk back into the van to drive on.
   delivery house gets one package and one attempt.
 - A tap is a short, high lob. A longer charge is a harder, flatter, longer
   throw. A package scores where it comes to rest: porch 100, steps or walkway
-  50, lawn near the porch 25, anywhere else 0. An overthrow bounces off the
-  wall. A throw at top speed (a full meter) breaks any window it hits, on any
+  50, lawn near the porch 25, anywhere else 0. A package half over the edge
+  of a porch is on the porch. An overthrow bounces off the wall. A throw at top speed (a full meter) breaks any window it hits, on any
   house, and costs 100; a softer throw just bounces off the glass.
 - Porches come in six sizes, from a wide, deep veranda (the easiest target)
   down to a stoop barely bigger than a doorstep (the hardest). The points are
