@@ -5,15 +5,25 @@ packages onto 15 porches: toss them from the van, or park and carry them to the
 door. Deliver all 15 to move on to the next, harder level, through a series of
 territories that each bring their own hazards.
 
-Plain HTML5 Canvas and JavaScript modules. No engine, no dependencies, no build
-step. All art is drawn in code and all sound is synthesized with Web Audio, so
-there are no image or audio files.
+Plain HTML5 Canvas and JavaScript modules. No engine, no build step, and the
+game itself has no dependencies. All art is drawn in code and all sound is
+synthesized with Web Audio, so there are no image or audio files. (Vite is
+included only as an optional development server.)
 
 ## How to run
 
 The game uses ES modules, so it has to be served over HTTP (opening
-`index.html` straight from disk will not work). Any static file server does the
-job. From this folder, use whichever you have:
+`index.html` straight from disk will not work).
+
+With Vite (reloads the page whenever a file changes):
+
+```
+npm install               # once, to fetch Vite
+npm run dev               # http://localhost:5174
+```
+
+Or with any static file server, no install needed. From this folder, use
+whichever you have:
 
 ```
 node serve.mjs            # http://localhost:8080  (pass a port to change it)
@@ -60,6 +70,28 @@ The tutorial is highlighted by default until a route has been finished once.
 | 5-6 | Christmas Village | Sheets of ice make the van slide: it answers the wheel slowly, keeps drifting after you let go, and barely brakes. Carolers stand singing in your lane. Some houses have snowbanks either side of the front walk: a package that lands in one is lost, so aim for the porch or the shovelled walk. Porches are dressed in garland and presents and no longer flash, so they are harder to read. |
 
 More territories are planned; for now the run ends after level 6.
+
+### Bonus levels
+
+Clear a level with all 15 packages delivered and at least 2500 points on that
+level, and a bonus level is played before the next level. Its score is added to
+your run total, and the next level follows whatever you score.
+
+**Angry Fantasy Bonus** (every bonus slot for now): a 15-house street built
+from the houses of the territory you just cleared, with three windows on every
+house, and 30 packages to throw whenever you like.
+
+- Every window broken scores 100, and consecutive ones build a streak with the
+  same bonus as porch streaks. Any throw that reaches a window breaks it; you
+  do not need a full meter here.
+- A package that comes to rest on a porch costs 100 and ends the streak. A
+  package that hits nothing just ends the streak.
+- Break a window and that house's resident runs out and chases the van. They
+  are slower than your cruising speed, so keep moving. If one reaches the van
+  it stalls for 1.5 seconds and you lose 50.
+- Break a second window at the same house and the resident is too furious to
+  chase: hair on fire, face bright red, they just stand and yell.
+- There is no traffic, no dogs and no clock.
 
 ## Controls
 
@@ -122,7 +154,9 @@ Level progression is under `levels` in the same file: how many levels each
 territory lasts (`perTerritory`) and how much harder each one after the first
 is (`harder`: the share of porches that shrink, the obstacle multiplier, extra
 dogs, seagulls and snowbanks). The beach hazards are under `beach` and the
-Christmas village's under `christmas`.
+Christmas village's under `christmas`. Bonus levels are under `bonus`: the
+score needed to unlock one, the points per window, the porch and caught
+penalties, and how fast the residents run.
 
 ## Adding a territory
 
@@ -149,16 +183,18 @@ reword a card, reorder the lessons or move things along the street.
 
 ```
 index.html            page and canvas
+package.json          the `npm run dev` (Vite) and `npm start` (serve.mjs) scripts
 serve.mjs             optional static server (Node, no dependencies)
 src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
-                      christmas-village) and rookie-row, the tutorial
+                      christmas-village), rookie-row (the tutorial) and
+                      angry-fantasy (the bonus level)
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
                       cards), gulls (seagulls), patches (sand drifts and ice),
-                      snow (snowbanks)
+                      snow (snowbanks), bonus (bonus levels and angry residents)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music

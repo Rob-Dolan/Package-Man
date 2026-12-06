@@ -84,7 +84,8 @@ function stepPackage(s, p, dt, fx) {
     const hs = world.houseAt(nv);
     if (hs && nv >= hs.bv0 && nv <= hs.bv1) {
       // Any window on any house breaks, but only under a top-speed throw.
-      const hard = p.charge >= K.windowBreakCharge;
+      // (In a window-smashing bonus level any throw will do.)
+      const hard = p.bonus || p.charge >= K.windowBreakCharge;
       // From the far lane a top-speed throw arrives low, so any hit that is
       // still in flight and below the top of the window counts.
       const win = hard && p.state === 'flying'

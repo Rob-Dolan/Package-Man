@@ -129,6 +129,6 @@ export function closeOutDeliveries(s) {
     if (d.status !== 'done') resolveDelivery(s, d, 'passed', null, true);
   }
   s.nextIdx = s.deliveries.length;
-  const under = Math.max(0, Math.floor(s.par - s.clock));
+  const under = s.features.timer ? Math.max(0, Math.floor(s.par - s.clock)) : 0;    // no clock, no time bonus
   s.score.timeBonus = under * CONFIG.scoring.timeBonusPerSecond;
 }

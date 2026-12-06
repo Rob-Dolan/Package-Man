@@ -198,6 +198,18 @@ export function createAudio() {
       [[659.25, 0], [783.99, 0.16], [880, 0.32], [783.99, 0.56], [1046.5, 0.72, 0.5], [880, 1.04], [987.77, 1.2], [1046.5, 1.36, 0.7]]
         .forEach(([f, d, len]) => bell(f, d, len));
     },
+    smash(e) { if (e.streak >= 2) SFX.streak(e); },    // a window in the bonus level
+    yell() {                                       // an angry resident
+      for (const d of [0, 0.11, 0.22]) {
+        tone(240 - d * 300, 0.1, { type: 'sawtooth', slideTo: 150, vol: 0.13, delay: d });
+        noise(0.07, { filter: 'bandpass', freq: 900, vol: 0.06, delay: d, q: 2 });
+      }
+    },
+    furious() {
+      SFX.yell();
+      noise(0.5, { filter: 'bandpass', freq: 500, slideTo: 2200, vol: 0.16, q: 0.8, delay: 0.1 });   // whoosh of flame
+      tone(330, 0.3, { type: 'sawtooth', slideTo: 110, vol: 0.14, delay: 0.3 });
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },

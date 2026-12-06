@@ -37,6 +37,12 @@ export function drawHud(g, s, opts = {}) {
   const d = currentDelivery(s);
   if (F.throw) {
     field(g, 6, 'SCORE', formatScore(s.run.banked + totalScore(s.score)));
+    if (s.bonus) {
+      // Bonus level: packages left to throw, and windows broken so far.
+      field(g, 106, 'PACKAGES', String(s.bonus.left).padStart(2, '0'), s.bonus.left ? VALUE : LABEL);
+      field(g, 236, 'WINDOWS', `${String(s.score.windows).padStart(2, '0')}/${s.bonus.windowsTotal}`, '#ffe36a');
+      drawText(g, 'BONUS', 300, 2, '#ffe36a', { font: 'small' });
+    } else {
     const total = s.deliveries.length;
     field(g, 106, 'PACKAGES', `${String(s.score.delivered).padStart(2, '0')}/${total}`);
 
@@ -49,6 +55,7 @@ export function drawHud(g, s, opts = {}) {
       drawText(g, 'ALL OUT', 236, 9, LABEL);
     }
     if (s.run.level) drawText(g, `LEVEL ${s.run.level}`, 300, 2, '#ffe36a', { font: 'small' });
+    }
   } else {
     field(g, 6, 'TUTORIAL', s.route.name, '#ffe36a');
   }
@@ -100,6 +107,10 @@ export function drawHud(g, s, opts = {}) {
   } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && hasSnowbank(d.house)) {
     hint = 'DEEP SNOW! AIM FOR THE PORCH OR THE WALK';
     hintColor = '#d8ecff';
+  }
+  if (!hint && s.bonus && s.mode === 'driving') {
+    hint = s.bonus.left ? 'SMASH THE WINDOWS - KEEP OFF THE PORCHES - KEEP MOVING' : 'NO PACKAGES LEFT - HEAD FOR THE FINISH';
+    hintColor = '#ffe36a';
   }
   if (hint) {
     const w = textWidth(hint, { font: 'small' });

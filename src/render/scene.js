@@ -14,6 +14,7 @@ import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel,
 import { drawSurfer } from './sprites/surfer.js';
 import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawCarolers } from './sprites/carolers.js';
+import { drawResident } from './sprites/resident.js';
 import { drawVan } from './sprites/van.js';
 import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
 import { drawCar, drawTrashCan } from './sprites/car.js';
@@ -118,6 +119,12 @@ function drawDogItem(g, s, dog) {
   const x = screenX(cam, dog.u, dog.v), y = screenY(cam, dog.v);
   if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) return;
   drawDog(g, x, y, dog, s.time);
+}
+
+function drawResidentItem(g, s, r) {
+  const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v, groundHeight(s.world, r.u, r.v));
+  if (x < -20 || x > VW + 20 || y < -10 || y > VH + 30) return;
+  drawResident(g, x, y, r, s.time);
 }
 
 function drawGullItem(g, s, gull) {
@@ -247,6 +254,7 @@ export function drawScene(g, s) {
   for (const gull of s.gulls) {
     if (gull.state !== 'gone') items.push({ key: depth(gull.u, gull.v) - 2, draw: drawGullItem, ref: gull });
   }
+  if (s.bonus) for (const r of s.bonus.residents) items.push({ key: depth(r.u, r.v) - 1, draw: drawResidentItem, ref: r });
   if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
 
   items.sort((a, b) => b.key - a.key);

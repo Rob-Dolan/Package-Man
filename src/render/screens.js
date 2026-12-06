@@ -138,22 +138,23 @@ export function drawPause(g, t) {
   drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 134, DIM, { align: 'center', font: 'small' });
 }
 
-// The level name, shown for a moment when a level starts.
-export function drawLevelBanner(g, level, name, t) {
+// The level name, shown for a moment when a level starts. `head` is the big
+// line ('LEVEL 3', 'BONUS LEVEL'), `name` the line under it.
+export function drawLevelBanner(g, head, name, t) {
   const fade = t < 0.15 ? t / 0.15 : 1;
   const w = Math.round(230 * fade), x = Math.round((VW - w) / 2);
   rect(g, 'rgba(21,19,29,0.82)', x, 58, w, 44);
   rect(g, EDGE, x, 58, w, 1);
   rect(g, EDGE, x, 101, w, 1);
   if (fade < 1) return;
-  const head = `LEVEL ${level}`;
   bigText(g, head, Math.round((VW - textWidth(head, { scale: 3 })) / 2), 64, 3, '#fbf1d0', '#e6c88a');
   drawText(g, name, VW / 2, 90, '#7fe6d8', { align: 'center' });
 }
 
 // The end-of-route scorecard. t is seconds since it appeared. info:
-//   mode      'tutorial' | 'cleared' | 'failed' | 'final'
-//   level     level number (not for the tutorial)
+//   mode      'tutorial' | 'cleared' | 'failed' | 'final' | 'bonus'
+//   level     level number (not for the tutorial; for a bonus level, the level before it)
+//   bonusName on a cleared level: the bonus level it unlocked, if any
 //   runTotal  points banked over the run, including this level if it was cleared
 //   high, isNewHigh
 //   nextName  what Enter starts next
@@ -169,10 +170,11 @@ export function drawScorecard(g, s, t, info) {
     cleared: `LEVEL ${info.level} CLEARED`,
     failed: `LEVEL ${info.level} NOT CLEARED`,
     final: 'ALL LEVELS CLEARED',
+    bonus: 'BONUS COMPLETE',
   }[info.mode];
   bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 8, 2,
     failed ? '#ffd0c8' : '#fbf1d0', failed ? '#f08a78' : '#e6c88a', failed ? '#3a1410' : '#2a1a10');
-  const under = info.mode === 'tutorial' ? s.route.name : `${s.route.name} - LEVEL ${info.level}`;
+  const under = info.mode === 'tutorial' || info.mode === 'bonus' ? s.route.name : `${s.route.name} - LEVEL ${info.level}`;
   drawText(g, under, VW / 2, py + 28, DIM, { align: 'center', font: 'small' });
 
   const lx = px + 14, rx = px + pw - 14;
@@ -190,18 +192,28 @@ export function drawScorecard(g, s, t, info) {
   if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
-  const all = sc.delivered === s.deliveries.length;
-  row(0, 'DELIVERIES', `${sc.delivered} OF ${s.deliveries.length}`, String(sc.delivery), TEXT, all ? '#8ff0a0' : '#ff8a7a');
-  row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
-  row(2, 'TIME BONUS', `${formatTime(s.clock)} / PAR ${formatTime(s.par)}`, `+${sc.timeBonus}`, '#8ff0a0');
-  row(3, 'PENALTIES', pens.join(' ') || 'NONE', String(sc.penalties), sc.penalties < 0 ? '#ff8a7a' : TEXT);
+  if (info.mode === 'bonus') {
+    const B = s.bonus, X = CONFIG.bonus;
+    const porchCost = B.porches * X.porchPenalty, caughtCost = B.caught * X.caughtPenalty;
+    row(0, 'WINDOWS', `${sc.windows} OF ${B.windowsTotal}`, String(sc.delivery), TEXT, '#ffe36a');
+    row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
+    row(2, 'ON A PORCH', `${B.porches} PACKAGE${B.porches === 1 ? '' : 'S'}`, String(porchCost), porchCost < 0 ? '#ff8a7a' : TEXT);
+    row(3, 'CAUGHT', `${B.caught} TIME${B.caught === 1 ? '' : 'S'}`, String(caughtCost), caughtCost < 0 ? '#ff8a7a' : TEXT);
+  } else {
+    const all = sc.delivered === s.deliveries.length;
+    row(0, 'DELIVERIES', `${sc.delivered} OF ${s.deliveries.length}`, String(sc.delivery), TEXT, all ? '#8ff0a0' : '#ff8a7a');
+    row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
+    row(2, 'TIME BONUS', `${formatTime(s.clock)} / PAR ${formatTime(s.par)}`, `+${sc.timeBonus}`, '#8ff0a0');
+    row(3, 'PENALTIES', pens.join(' ') || 'NONE', String(sc.penalties), sc.penalties < 0 ? '#ff8a7a' : TEXT);
+  }
 
   rect(g, EDGE, lx, y - 2, pw - 28, 1);
   y += 4;
   if (shown > 4) {
-    drawText(g, info.mode === 'tutorial' ? 'TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
+    drawText(g, info.mode === 'tutorial' ? 'TOTAL' : info.mode === 'bonus' ? 'BONUS TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
     const count = Math.min(1, Math.max(0, (t - 0.4 - 4 * 0.38) / 0.7));
-    bigText(g, formatScore(Math.round(total * count)), rx - textWidth('000000', { scale: 2 }), y, 2,
+    const shownTotal = formatScore(Math.round(total * count));
+    bigText(g, shownTotal, rx - textWidth(shownTotal, { scale: 2 }), y, 2,
       failed ? '#c9c2d8' : '#fff6c0', failed ? '#8f8aa6' : GOLD);
   }
   y += 22;
@@ -222,9 +234,17 @@ export function drawScorecard(g, s, t, info) {
       drawText(g, formatScore(info.high), rx, yr + 11, info.isNewHigh ? '#8ff0a0' : DIM, { align: 'right' });
       if (info.isNewHigh && blink(t, 4)) drawText(g, 'NEW!', rx - 44, yr + 11, GOLD, { align: 'right' });
     }
+    // Whether this level opened its bonus level, and what it takes if it did not.
+    if (info.mode === 'cleared') {
+      const line = info.bonusName
+        ? `BONUS LEVEL UNLOCKED: ${info.bonusName}`
+        : `SCORE ${CONFIG.bonus.unlockScore} ON A LEVEL TO UNLOCK ITS BONUS LEVEL`;
+      drawText(g, line, VW / 2, py + ph - 34, info.bonusName ? '#8ff0a0' : DIM, { align: 'center', font: 'small' });
+    }
     const prompt = {
       tutorial: `ENTER: START ${info.nextName}`,
-      cleared: `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
+      cleared: info.bonusName ? `ENTER: PLAY ${info.bonusName}` : `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
+      bonus: `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
       failed: `ENTER: TRY LEVEL ${info.level} AGAIN`,
       final: 'ENTER: BACK TO THE TITLE SCREEN',
     }[info.mode];

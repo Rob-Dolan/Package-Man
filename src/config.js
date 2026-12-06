@@ -148,6 +148,19 @@ export const CONFIG = {
     trashCanSize: 8,
   },
 
+  // Bonus levels. One is offered after a level that is cleared with at least
+  // unlockScore points on that level alone.
+  bonus: {
+    unlockScore: 2500,
+    windowPoints: 100,       // each window broken (streaks add CONFIG.scoring.streakStep, as for porches)
+    porchPenalty: -100,      // a package that comes to rest on a porch
+    caughtPenalty: -50,      // an angry resident reaches the van (it also stalls, like a crash)
+    furiousAt: 2,            // windows broken at one house before its resident just stands and yells
+    residentSpeedAcross: 46, // residents are slower than the van's cruising speed
+    residentSpeedAlong: 58,
+    residentGiveUp: 420,     // a resident this far behind the van gives up
+  },
+
   // Beach town hazards.
   beach: {
     driftSpeed: 32,          // the van cannot go faster than this through a sand drift

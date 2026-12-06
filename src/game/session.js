@@ -18,6 +18,7 @@ import { createTutor, updateTutor } from './lessons.js';
 import { createGulls, updateGulls, gullSteals, gullBusy } from './gulls.js';
 import { applyPatches } from './patches.js';
 import { buryPackage } from './snow.js';
+import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents } from './bonus.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -44,6 +45,7 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
     dogs: createDogs(world, rand),
     traffic: createTraffic(world),
     gulls: createGulls(world),
+    bonus: createBonus(route, world),    // set on a bonus level, otherwise null
     packages: [], particles: [], popups: [], events: [],
     charge: { active: false, t: 0, delivery: null },
     throwCooldown: 0,
@@ -74,7 +76,9 @@ function makeFx(s) {
   const S = CONFIG.scoring;
   return {
     impact(p, kind, info) {
-      if (kind === 'window') {
+      if (kind === 'window' && s.bonus) {
+        bonusWindowBroken(s, p, info);
+      } else if (kind === 'window') {
         info.window.broken = true;
         info.house.sprite = null;
         s.score.penalties += S.windowBreak;
@@ -99,6 +103,7 @@ function makeFx(s) {
       }
     },
     rest(p) {
+      if (s.bonus) { bonusRest(s, p); return; }
       const d = p.delivery;
       if (!d || d.status === 'done') return;
       const zone = zoneAt(d.house, p.u, p.v);
@@ -150,7 +155,8 @@ function updateDriving(s, input, dt) {
   }
   if (s.world.patches.length) applyPatches(s, dt);
   updateVan(van, input, dt);
-  if (s.features.throw) updateThrowing(s, input, dt);
+  if (s.bonus) updateBonusThrowing(s, input, dt);
+  else if (s.features.throw) updateThrowing(s, input, dt);
 
   s.puffTimer -= dt * (0.4 + van.speed / CONFIG.van.cruiseSpeed);
   if (s.puffTimer <= 0 && van.stall <= 0) {
@@ -190,6 +196,7 @@ export function updateSession(s, input, dt) {
   updateDogs(s, dt);
   updateTraffic(s, dt);
   updateGulls(s, dt);
+  if (s.bonus) updateResidents(s, dt);
 
   updatePackages(s, dt, s.fx);
   setCamera(s.cam, s.van.v);

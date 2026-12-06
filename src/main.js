@@ -2,14 +2,16 @@
 // title (tutorial or skip) -> level (pause with Esc) -> scorecard -> next level.
 // A run plays the levels in order. Clearing a level (every package scores)
 // banks its points and moves on; otherwise the same level is played again.
+// A level cleared with a high enough score is followed by a bonus level.
 // The optional tutorial level leads into level 1.
 
 import { CONFIG } from './config.js';
 import { input, attachKeyboard } from './input.js';
-import { TERRITORIES, TUTORIAL } from './routes/index.js';
+import { TERRITORIES, TUTORIAL, BONUSES } from './routes/index.js';
 import { createSession, updateSession } from './game/session.js';
 import { totalScore } from './game/deliveries.js';
 import { levelInfo, routeForLevel, levelCleared } from './game/levels.js';
+import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
 import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, TITLE_CHOICES } from './render/screens.js';
@@ -91,6 +93,14 @@ function startLevel(number) {
   go('play');
 }
 
+// The bonus level earned by clearing `run.level`, built from that territory's houses.
+function startBonus() {
+  const def = bonusForLevel(BONUSES, run.level);
+  session = createSession(makeBonusRoute(def, levelInfo(TERRITORIES, run.level).territory, run.level));
+  session.run = { level: 0, banked: run.banked };
+  go('play');
+}
+
 function startRun() {
   run.banked = 0;
   startLevel(1);
@@ -101,10 +111,21 @@ function finishRoute() {
   save.played = true;
   if (session.route.tutorial) {
     card = { mode: 'tutorial', nextName: TERRITORIES[0].name };      // practice: never saved
+  } else if (session.bonus) {
+    // A bonus level always leads on to the next level, whatever it scored.
+    run.banked += totalScore(session.score);
+    const isNewHigh = run.banked > save.highScore;
+    if (isNewHigh) save.highScore = run.banked;
+    card = {
+      mode: 'bonus', level: run.level, runTotal: run.banked, high: save.highScore, isNewHigh,
+      nextName: levelInfo(TERRITORIES, run.level + 1).territory.name,
+    };
   } else {
     const info = levelInfo(TERRITORIES, run.level);
     const cleared = levelCleared(session);
-    if (cleared) run.banked += totalScore(session.score);
+    const levelTotal = totalScore(session.score);
+    if (cleared) run.banked += levelTotal;
+    const bonus = cleared && !info.isLast && earnsBonus(levelTotal) ? bonusForLevel(BONUSES, run.level) : null;
     const isNewHigh = cleared && run.banked > save.highScore;
     if (isNewHigh) save.highScore = run.banked;
     card = {
@@ -114,6 +135,7 @@ function finishRoute() {
       high: save.highScore,
       isNewHigh,
       nextName: cleared && !info.isLast ? levelInfo(TERRITORIES, run.level + 1).territory.name : '',
+      bonusName: bonus ? bonus.name : '',
     };
   }
   writeSave();
@@ -124,7 +146,8 @@ function finishRoute() {
 // Enter on the scorecard.
 function afterScorecard() {
   if (card.mode === 'tutorial') startRun();
-  else if (card.mode === 'cleared') startLevel(run.level + 1);
+  else if (card.mode === 'cleared' && card.bonusName) startBonus();
+  else if (card.mode === 'cleared' || card.mode === 'bonus') startLevel(run.level + 1);
   else if (card.mode === 'failed') startLevel(run.level);
   else toTitle();
 }
@@ -191,8 +214,8 @@ function render() {
   drawScene(g, session);
   drawHud(g, session, { muted: audio.muted });
   if (session.tutor.active) drawLesson(g, session.tutor.active);
-  if (screen === 'play' && session.run.level && session.time < CONFIG.levels.bannerSeconds) {
-    drawLevelBanner(g, session.run.level, session.route.name, session.time);
+  if (screen === 'play' && (session.run.level || session.bonus) && session.time < CONFIG.levels.bannerSeconds) {
+    drawLevelBanner(g, session.bonus ? 'BONUS LEVEL' : `LEVEL ${session.run.level}`, session.route.name, session.time);
   }
   if (screen === 'paused') drawPause(g, screenTime);
   if (screen === 'score') {
@@ -220,6 +243,7 @@ window.__pp = {
   get run() { return run; },
   get card() { return card; },
   startLevel,
+  startBonus,
   input,
   CONFIG,
   audio,
