@@ -101,6 +101,14 @@ function startBonus() {
   go('play');
 }
 
+// Start whatever is being played over again (R on the pause screen). Points
+// from this attempt are dropped; points banked on earlier levels are kept.
+function restartCurrent() {
+  if (session.route.tutorial) startTutorial();
+  else if (session.bonus) startBonus();
+  else startLevel(run.level);
+}
+
 function startRun() {
   run.banked = 0;
   startLevel(1);
@@ -181,6 +189,9 @@ function step() {
     if (input.pressed('Escape')) {
       audio.sfx({ type: 'ui' });
       go('play');
+    } else if (input.pressed('KeyR')) {
+      audio.sfx({ type: 'ui' });
+      restartCurrent();
     } else if (input.pressed('Enter')) {
       toTitle();
     }
@@ -214,10 +225,14 @@ function render() {
   drawScene(g, session);
   drawHud(g, session, { muted: audio.muted });
   if (session.tutor.active) drawLesson(g, session.tutor.active);
-  if (screen === 'play' && (session.run.level || session.bonus) && session.time < CONFIG.levels.bannerSeconds) {
+  // The level name, unless the level opens with its own explanation card.
+  const opensWithCard = session.world.lessons.length > 0;
+  if (screen === 'play' && (session.run.level || session.bonus) && !opensWithCard && session.time < CONFIG.levels.bannerSeconds) {
     drawLevelBanner(g, session.bonus ? 'BONUS LEVEL' : `LEVEL ${session.run.level}`, session.route.name, session.time);
   }
-  if (screen === 'paused') drawPause(g, screenTime);
+  if (screen === 'paused') {
+    drawPause(g, screenTime, session.route.tutorial ? 'THE TUTORIAL' : session.bonus ? 'THE BONUS LEVEL' : `LEVEL ${run.level}`);
+  }
   if (screen === 'score') {
     const shown = drawScorecard(g, session, screenTime, card);
     if (shown > rowsShown) { rowsShown = shown; audio.sfx({ type: 'tick' }); }

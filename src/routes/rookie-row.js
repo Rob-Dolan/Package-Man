@@ -17,7 +17,8 @@
 //   title, text   the card. {name} is replaced by CONFIG.scoring[name].
 //   enable        features to switch on when the card closes
 //   hint          a short prompt shown after the card closes
-// Each card stays up until the player presses Enter.
+// Each card stays up until the player presses Enter. (A lesson can also set
+// keys, tag, badge and prompt; the bonus level's opening card uses them.)
 //
 // Layout rules this street follows:
 // - anything new (obstacles, fragile houses, dogs) sits about two lots past its

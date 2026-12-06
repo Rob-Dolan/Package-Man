@@ -79,7 +79,8 @@ your run total, and the next level follows whatever you score.
 
 **Angry Fantasy Bonus** (every bonus slot for now): a 15-house street built
 from the houses of the territory you just cleared, with three windows on every
-house, and 30 packages to throw whenever you like.
+house, and 30 packages to throw whenever you like. It opens on a card that
+explains the rules and waits for Enter or Space.
 
 - Every window broken scores 100, and consecutive ones build a streak with the
   same bonus as porch streaks. Any throw that reaches a window breaks it; you
@@ -103,7 +104,11 @@ house, and 30 packages to throw whenever you like.
 | Space | Hold to charge, release to throw | Set the package down |
 | P | Park and get out with the package | |
 | Esc | Pause | Pause |
+| R (while paused) | Restart the current level | Restart the current level |
 | M | Mute | Mute |
+
+Restarting drops the points from the attempt in progress and keeps what you
+banked on earlier levels. It works on the tutorial and bonus levels too.
 
 With neither Up nor Down held the van keeps a steady slow pace. It never
 reverses. On foot, walk back into the van to drive on.

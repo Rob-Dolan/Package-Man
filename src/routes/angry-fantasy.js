@@ -11,7 +11,10 @@
 //           and they are too furious to do anything but stand and yell.
 // houses    how many houses the street has
 // packages  how many packages the player gets
-// intro     the line shown when the level starts
+// card      the explanation shown before the level starts. The game waits on it
+//           until the player presses Enter or Space. {packages} is the number
+//           above; {windowPoints}, {porchPenalty} and {caughtPenalty} come from
+//           CONFIG.bonus.
 
 export default {
   id: 'angry-fantasy',
@@ -19,5 +22,13 @@ export default {
   kind: 'windows',
   houses: 15,
   packages: 30,
-  intro: 'SMASH EVERY WINDOW - STAY OFF THE PORCHES - KEEP MOVING',
+  card: {
+    title: 'ANGRY FANTASY BONUS',
+    text: [
+      'THROW PACKAGES TO SMASH AS MANY WINDOWS AS YOU CAN.',
+      '{packages} PACKAGES. EACH WINDOW IS +{windowPoints}. STREAKS PAY MORE.',
+      'A PACKAGE THAT LANDS ON A PORCH IS {porchPenalty}.',
+      'RESIDENTS CHASE THE VAN. THEY ARE SLOW: KEEP MOVING!',
+    ],
+  },
 };

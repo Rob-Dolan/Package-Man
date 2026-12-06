@@ -96,7 +96,7 @@ export function drawTitle(g, t, high, choice) {
     }
     drawText(g, c.label, Math.round((VW - w) / 2), y, picked ? '#fff6c0' : DIM);
   });
-  drawText(g, 'UP / DOWN: CHOOSE     ENTER: START', VW / 2, 150, '#d8d0ea', { align: 'center', font: 'small', outline: DARK });
+  drawText(g, 'ENTER: START', VW / 2, 150, '#d8d0ea', { align: 'center', font: 'small', outline: DARK });
 
   if (high > 0) {
     const label = `HIGH SCORE ${formatScore(high)}`;
@@ -117,25 +117,29 @@ export function drawLesson(g, a) {
   const h = 54 + a.lines.length * 11, y = 30;
   panel(g, x, y, w, h);
 
-  const tag = `LESSON ${a.number} OF ${a.total}`;
+  // A lesson can supply its own corner tag, badge and prompt (the bonus level's card does).
+  const tag = a.lesson.tag || `LESSON ${a.number} OF ${a.total}`;
   drawText(g, tag, x + 10, y + 7, DIM, { font: 'small' });
-  rect(g, '#2fa39a', x + w - 31, y + 5, 22, 9);
-  drawText(g, 'NEW', x + w - 28, y + 7, '#eafffb', { font: 'small' });
+  const badge = a.lesson.badge || 'NEW', bw = textWidth(badge, { font: 'small' }) + 7;
+  rect(g, '#2fa39a', x + w - bw - 9, y + 5, bw, 9);
+  drawText(g, badge, x + w - bw - 6, y + 7, '#eafffb', { font: 'small' });
   bigText(g, a.lesson.title, Math.round((VW - textWidth(a.lesson.title, { scale: 2 })) / 2), y + 13, 2, '#fbf1d0', '#e6c88a');
 
   a.lines.forEach((line, i) => drawText(g, line, VW / 2, y + 35 + i * 11, TEXT, { align: 'center' }));
 
   // The card stays up until Enter is pressed.
-  if (blink(a.t)) drawText(g, 'PRESS ENTER TO CONTINUE', VW / 2, y + h - 12, GOLD, { align: 'center' });
+  if (blink(a.t)) drawText(g, a.lesson.prompt || 'PRESS ENTER TO CONTINUE', VW / 2, y + h - 12, GOLD, { align: 'center' });
 }
 
-export function drawPause(g, t) {
+// `what` names the thing R would restart ('LEVEL 3', 'THE TUTORIAL', ...).
+export function drawPause(g, t, what) {
   rect(g, 'rgba(12,11,18,0.6)', 0, 0, VW, VH);
-  panel(g, VW / 2 - 100, 62, 200, 86);
-  bigText(g, 'PAUSED', Math.round((VW - textWidth('PAUSED', { scale: 3 })) / 2), 72, 3, '#fbf1d0', '#e6c88a');
-  if (blink(t)) drawText(g, 'ESC: RESUME', VW / 2, 106, GOLD, { align: 'center' });
-  drawText(g, 'ARROWS: DRIVE   SPACE: THROW   P: PARK', VW / 2, 124, DIM, { align: 'center', font: 'small' });
-  drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 134, DIM, { align: 'center', font: 'small' });
+  panel(g, VW / 2 - 100, 56, 200, 100);
+  bigText(g, 'PAUSED', Math.round((VW - textWidth('PAUSED', { scale: 3 })) / 2), 66, 3, '#fbf1d0', '#e6c88a');
+  if (blink(t)) drawText(g, 'ESC: RESUME', VW / 2, 100, GOLD, { align: 'center' });
+  drawText(g, `R: RESTART ${what}`, VW / 2, 114, TEXT, { align: 'center' });
+  drawText(g, 'ARROWS: DRIVE   SPACE: THROW   P: PARK', VW / 2, 132, DIM, { align: 'center', font: 'small' });
+  drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 142, DIM, { align: 'center', font: 'small' });
 }
 
 // The level name, shown for a moment when a level starts. `head` is the big

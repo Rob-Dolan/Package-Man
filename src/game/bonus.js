@@ -31,6 +31,7 @@ export function makeBonusRoute(def, territory, level) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
+  const values = { ...CONFIG.bonus, packages: def.packages };          // numbers the card can quote
   const houses = pool.slice(0, def.houses).map((h, i) => {
     const copy = { ...h };
     for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank', 'driveway']) delete copy[key];
@@ -45,7 +46,16 @@ export function makeBonusRoute(def, territory, level) {
     name: def.name,
     theme: territory.theme,
     seed: (territory.seed ?? 1) + 4441 * level,
-    intro: def.intro,
+    // The explanation card: a lesson with no position shows before anything
+    // moves, and this one waits for Enter or Space.
+    lessons: def.card ? [{
+      title: def.card.title,
+      text: def.card.text.map((line) => line.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? '?'))),
+      keys: ['Enter', 'Space'],
+      tag: 'BONUS LEVEL',
+      badge: 'BONUS',
+      prompt: 'PRESS ENTER OR SPACE TO BEGIN',
+    }] : [],
     features: { park: false, timer: false },      // nothing to carry, and no clock
     bonus: def,
     houses,

@@ -51,7 +51,9 @@ export function updateTutor(s, input, dt) {
   if (tutor.active) {
     const a = tutor.active;
     a.t += dt;
-    if (a.t >= CONFIG.tutorial.minSeconds && input.pressed('Enter')) close(s);
+    // Enter closes a card; a lesson can name other keys too (`keys`).
+    const keys = a.lesson.keys || ['Enter'];
+    if (a.t >= CONFIG.tutorial.minSeconds && keys.some((key) => input.pressed(key))) close(s);
     return true;
   }
   if (s.mode === 'driving' && tutor.next < tutor.list.length && s.van.v >= tutor.list[tutor.next].v) {

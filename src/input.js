@@ -4,7 +4,7 @@
 const down = new Set();
 const fresh = new Set();
 const GAME_KEYS = new Set([
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Escape', 'KeyP', 'KeyM',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Escape', 'KeyP', 'KeyM', 'KeyR',
 ]);
 
 export const input = {
