@@ -6,7 +6,7 @@
 //   fx.rest(p)                the package has stopped moving
 
 import { CONFIG } from '../config.js';
-import { LAYOUT as L, groundHeight } from './world.js';
+import { LAYOUT as L, groundHeight, onPorch } from './world.js';
 import { lerp } from '../util.js';
 
 const HALF = 3;   // half the package's footprint
@@ -55,6 +55,23 @@ export function updatePackages(s, dt, fx) {
   }
 }
 
+// A package that stops on the ground with part of it over a porch it is not on
+// is shifted clear, so it never looks as if it is on a porch that it does not
+// score for. (The move is at most a couple of pixels.)
+function settleBesidePorch(world, p) {
+  const house = world.houseAt(p.v);
+  if (!house || onPorch(house, p.u, p.v)) return;
+  const po = house.porch, o = CONFIG.package.porchOverhang;
+  const alongside = p.v >= po.v0 - o && p.v <= po.v1 + o;            // level with the porch front
+  const abreast = p.u >= po.u0 - o && p.u <= L.frontU + 1;            // level with one of its ends
+  if (alongside && p.u < po.u0 - o && p.u > po.u0 - o - HALF) p.u = po.u0 - o - HALF;
+  else if (abreast && p.v < po.v0 - o && p.v > po.v0 - o - HALF) p.v = po.v0 - o - HALF;
+  else if (abreast && p.v > po.v1 + o && p.v < po.v1 + o + HALF) p.v = po.v1 + o + HALF;
+  else if (p.u > po.u0 - o - HALF && p.u < po.u0 - o && p.v > po.v0 - o - HALF && p.v < po.v1 + o + HALF) {
+    p.u = po.u0 - o - HALF;                                           // off one of the street-side corners
+  }
+}
+
 function stepPackage(s, p, dt, fx) {
   const T = CONFIG.throw, K = CONFIG.package, world = s.world;
   let nh = p.h;
@@ -67,6 +84,7 @@ function stepPackage(s, p, dt, fx) {
     const speed = Math.hypot(p.vu, p.vv), loss = K.slideFriction * dt;
     if (speed <= loss) {
       p.vu = p.vv = 0;
+      settleBesidePorch(world, p);
       p.state = 'rest';
       fx.rest(p);
       return;
@@ -119,8 +137,13 @@ function stepPackage(s, p, dt, fx) {
 
   // The lip of a porch: a package still in the air clips it and hops up onto
   // the deck, but one that is only sliding along the ground is stopped by it.
+  // (A sliding package is stopped when its leading side reaches the porch, so
+  // it comes to rest beside the deck and never half over it.)
   let gh = groundHeight(world, nu, nv);
   const ghOld = groundHeight(world, p.u, p.v);
+  if (p.state === 'sliding' && gh <= ghOld) {
+    gh = Math.max(gh, groundHeight(world, nu + Math.sign(p.vu) * HALF, nv), groundHeight(world, nu, nv + Math.sign(p.vv) * HALF));
+  }
   if (gh > ghOld && nh < gh - 0.5) {
     if (p.state === 'flying') {
       nh = gh;
