@@ -40,7 +40,7 @@ export function drawHud(g, s, opts = {}) {
     if (s.bonus) {
       // Bonus level: packages left to throw, and windows broken so far.
       field(g, 106, 'PACKAGES', String(s.bonus.left).padStart(2, '0'), s.bonus.left ? VALUE : LABEL);
-      field(g, 236, 'WINDOWS', `${String(s.score.windows).padStart(2, '0')}/${s.bonus.windowsTotal}`, '#ffe36a');
+      field(g, 236, 'WINDOWS', String(s.score.windows).padStart(2, '0'), '#ffe36a');
       drawText(g, 'BONUS', 300, 2, '#ffe36a', { font: 'small' });
     } else {
     const total = s.deliveries.length;

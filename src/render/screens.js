@@ -195,7 +195,7 @@ export function drawScorecard(g, s, t, info) {
   if (info.mode === 'bonus') {
     const B = s.bonus, X = CONFIG.bonus;
     const porchCost = B.porches * X.porchPenalty, caughtCost = B.caught * X.caughtPenalty;
-    row(0, 'WINDOWS', `${sc.windows} OF ${B.windowsTotal}`, String(sc.delivery), TEXT, '#ffe36a');
+    row(0, 'WINDOWS', `${sc.windows} BROKEN`, String(sc.delivery), TEXT, '#ffe36a');
     row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
     row(2, 'ON A PORCH', `${B.porches} PACKAGE${B.porches === 1 ? '' : 'S'}`, String(porchCost), porchCost < 0 ? '#ff8a7a' : TEXT);
     row(3, 'CAUGHT', `${B.caught} TIME${B.caught === 1 ? '' : 'S'}`, String(caughtCost), caughtCost < 0 ? '#ff8a7a' : TEXT);

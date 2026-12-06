@@ -45,7 +45,7 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
     dogs: createDogs(world, rand),
     traffic: createTraffic(world),
     gulls: createGulls(world),
-    bonus: createBonus(route, world),    // set on a bonus level, otherwise null
+    bonus: createBonus(route),    // set on a bonus level, otherwise null
     packages: [], particles: [], popups: [], events: [],
     charge: { active: false, t: 0, delivery: null },
     throwCooldown: 0,

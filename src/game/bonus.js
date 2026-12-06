@@ -54,12 +54,11 @@ export function makeBonusRoute(def, territory, level) {
 }
 
 // --- session state ------------------------------------------------------------
-export function createBonus(route, world) {
+export function createBonus(route) {
   if (!route.bonus) return null;
   return {
     def: route.bonus,
     left: route.bonus.packages,                 // packages still to throw
-    windowsTotal: world.houses.reduce((n, h) => n + h.windows.length, 0),
     porches: 0,                                 // packages that ended up on a porch
     caught: 0,                                  // times a resident reached the van
     residents: [],
