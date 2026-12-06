@@ -20,7 +20,7 @@ export function createDeliveries(world, rand) {
     index, house,
     fragile: fragile.has(index),
     status: 'pending',      // pending | out (thrown, still moving) | done
-    result: null,           // porch | walkway | lawn | miss | broken | passed | stolen
+    result: null,           // porch | walkway | lawn | miss | broken | passed | stolen | buried
     points: 0,
     doneAt: 0,
   }));
@@ -53,7 +53,7 @@ const porchGone = (s, house) => screenY(s.cam, house.porch.v1) > CONFIG.view.hei
 
 const LABEL = {
   porch: 'PORCH!', walkway: 'WALKWAY', lawn: 'LAWN', miss: 'MISSED', passed: 'MISSED', broken: 'BROKEN!',
-  stolen: 'STOLEN!',
+  stolen: 'STOLEN!', buried: 'LOST IN THE SNOW',
 };
 
 // Settle a delivery. `at` is a world position for the score pop-up; pass
@@ -104,7 +104,8 @@ export function resolveDelivery(s, d, result, at, silent = false) {
 }
 
 const soundFor = (result, points) => (
-  result === 'broken' ? 'fragileBreak' : result === 'stolen' ? 'stolen' : points > 0 ? 'partial' : 'miss'
+  result === 'broken' ? 'fragileBreak' : result === 'stolen' ? 'stolen' : result === 'buried' ? 'buried'
+    : points > 0 ? 'partial' : 'miss'
 );
 
 export function popup(s, text, color, pos, delay = 0) {

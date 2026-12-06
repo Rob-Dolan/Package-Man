@@ -182,6 +182,22 @@ export function createAudio() {
       tone(220, 0.22, { type: 'triangle', vol: 0.16, delay: 0.42 });
     },
     sand() { noise(0.35, { filter: 'bandpass', freq: 2600, slideTo: 900, vol: 0.12, q: 0.7 }); },
+    ice() { noise(0.4, { filter: 'highpass', freq: 5200, slideTo: 2600, vol: 0.07, q: 0.6 }); },
+    buried() {                                     // a soft whump
+      noise(0.22, { freq: 420, slideTo: 140, vol: 0.3 });
+      tone(160, 0.18, { type: 'sine', slideTo: 70, vol: 0.2 });
+      tone(294, 0.18, { type: 'triangle', vol: 0.12, delay: 0.2 });
+      tone(220, 0.26, { type: 'triangle', vol: 0.12, delay: 0.34 });
+    },
+    carol() {                                      // a few bars of bells (an original phrase)
+      const bell = (f, d, len = 0.32) => {
+        tone(f, len, { type: 'sine', vol: 0.12, delay: d });
+        tone(f * 2.01, len * 0.6, { type: 'sine', vol: 0.045, delay: d });
+        tone(f * 3.0, len * 0.3, { type: 'triangle', vol: 0.02, delay: d });
+      };
+      [[659.25, 0], [783.99, 0.16], [880, 0.32], [783.99, 0.56], [1046.5, 0.72, 0.5], [880, 1.04], [987.77, 1.2], [1046.5, 1.36, 0.7]]
+        .forEach(([f, d, len]) => bell(f, d, len));
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },

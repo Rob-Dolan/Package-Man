@@ -57,7 +57,9 @@ The tutorial is highlighted by default until a route has been finished once.
 | 1-2 | Maple Heights | The base game. |
 | 3-4 | Beach Town | Sand drifts across a lane slow the van to a crawl. Surfers carry their boards across the road. A seagull on the mailbox carries off a package left on that house's lawn or walkway: the porch is safe, and walking up on foot scares the gull away. |
 
-More territories are planned; for now the run ends after level 4.
+| 5-6 | Christmas Village | Sheets of ice make the van slide: it answers the wheel slowly, keeps drifting after you let go, and barely brakes. Carolers stand singing in your lane. Some houses have snowbanks either side of the front walk: a package that lands in one is lost, so aim for the porch or the shovelled walk. Porches are dressed in garland and presents and no longer flash, so they are harder to read. |
+
+More territories are planned; for now the run ends after level 6.
 
 ## Controls
 
@@ -119,7 +121,8 @@ with these:
 Level progression is under `levels` in the same file: how many levels each
 territory lasts (`perTerritory`) and how much harder each one after the first
 is (`harder`: the share of porches that shrink, the obstacle multiplier, extra
-dogs and seagulls). The beach hazards are under `beach`.
+dogs, seagulls and snowbanks). The beach hazards are under `beach` and the
+Christmas village's under `christmas`.
 
 ## Adding a territory
 
@@ -132,7 +135,7 @@ levels after it are generated from it by `src/game/levels.js`. Par is worked
 out from the route length; set `par.overrideSeconds[routeId]` in the config to
 fix it by hand.
 
-A `theme` field restyles the street (`'beach'` so far). A new look needs a
+A `theme` field restyles the street (`'beach'` and `'snow'` so far). A new look needs a
 theme added in `src/game/world.js` (what grows where) and
 `src/render/ground.js` (the ground colours).
 
@@ -150,11 +153,12 @@ serve.mjs             optional static server (Node, no dependencies)
 src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
-src/routes/           route data: one file per territory (maple-heights, beach-town)
-                      and rookie-row, the tutorial
+src/routes/           route data: one file per territory (maple-heights, beach-town,
+                      christmas-village) and rookie-row, the tutorial
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
-                      cards), gulls (seagulls and sand drifts)
+                      cards), gulls (seagulls), patches (sand drifts and ice),
+                      snow (snowbanks)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music

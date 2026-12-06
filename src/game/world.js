@@ -43,6 +43,7 @@ export function setCamera(cam, vanV) {
 const SCENERY = {
   suburb: { yard: ['oak', 'pine', 'birch', 'oak'], field: ['oak', 'pine', 'birch', 'bush', 'bush'], far: 'park' },
   beach: { yard: ['palm', 'palm', 'bush', 'grass'], field: ['palm', 'grass', 'grass', 'bush', 'grass'], far: 'beach' },
+  snow: { yard: ['snowpine', 'snowpine', 'bare', 'snowpine'], field: ['snowpine', 'bare', 'snowpine', 'snowman', 'bare'], far: 'park' },
 };
 
 // Beach theme: where the sea meets the sand across the road (u gets smaller
@@ -104,6 +105,7 @@ export function buildWorld(route) {
       deliver: !!raw.deliver,
       dog: !!raw.dog,
       gull: !!raw.gull,
+      snowbank: !!raw.snowbank,
       dogSide: raw.dog === 'left' || raw.dog === 'right' ? raw.dog : null,   // null: picked at random each run
       deliveryIndex: -1,
       sprite: null,          // cached drawing, cleared when a window breaks
@@ -124,14 +126,18 @@ export function buildWorld(route) {
     return { ...o, v: even(h.v0 + o.along * (h.v1 - h.v0)) };
   });
 
-  // Sand drifts lie on the road itself: an oval patch filling one lane.
+  // Sand drifts and sheets of ice lie on the road itself: an oval patch
+  // filling one lane, or (lane: 'both') the whole road.
   const lane = W.laneWidth;
-  const drifts = obstacles.filter((o) => o.type === 'sandDrift').map((o) => ({
+  const PATCH_KIND = { sandDrift: 'sand', ice: 'ice' };
+  const patches = obstacles.filter((o) => PATCH_KIND[o.type]).map((o) => ({
+    kind: PATCH_KIND[o.type],
     v: o.v,
-    u: o.lane === 'left' ? lane / 2 : lane * 1.5,
-    ru: lane / 2 - 3,
+    u: o.lane === 'both' ? lane : o.lane === 'left' ? lane / 2 : lane * 1.5,
+    ru: o.lane === 'both' ? lane - 4 : lane / 2 - 3,
     rv: (o.length ?? 84) / 2,
   }));
+  const drifts = patches.filter((p) => p.kind === 'sand');
   const theme = SCENERY[route.theme] ? route.theme : 'suburb';
 
   // Tutorial cards, in the order the van reaches them.
@@ -153,7 +159,7 @@ export function buildWorld(route) {
   }
 
   return {
-    route, theme, houses, deliveries, obstacles, lessons, drifts,
+    route, theme, houses, deliveries, obstacles, lessons, patches, drifts,
     decor: buildDecor(houses, rand, lastHouseV, endV, theme),
     startLineV, finishV, endV, lastHouseV,
     length: finishV - W.vanStartV,
@@ -196,11 +202,12 @@ function buildDecor(houses, rand, lastHouseV, endV, theme) {
     }
   } else {
     // Park across the street.
+    const parkTrees = theme === 'snow' ? ['snowpine', 'snowpine', 'bare', 'snowman', 'snowpine'] : ['oak', 'oak', 'pine', 'birch', 'bush'];
     for (let v = -300; v < endV; v += 20 + rand() * 22) {
       const u = LAYOUT.parkU - 12 - rand() * 200;
       if (parkPond(u, v) > POND_LEVEL - 0.08) continue;
       if (Math.abs(u - parkPathCenter(v)) < 13) continue;
-      tree(pick(['oak', 'oak', 'pine', 'birch', 'bush']), u, v);
+      tree(pick(parkTrees), u, v);
     }
   }
 

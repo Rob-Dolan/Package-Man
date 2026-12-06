@@ -140,7 +140,70 @@ export function drawGrass(g, x, y, variant) {
   px(g, '#e8dca0', x - 2, y - 9 - (variant & 1));
 }
 
-const DRAW = { oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush, palm: drawPalm, grass: drawGrass };
+// A fir with snow lying on every tier.
+export function drawSnowPine(g, x, y, variant) {
+  const tiers = 3 + (variant & 1);
+  const dark = '#1f4a3a', mid = '#2c6a4c';
+  ellipse(g, 'rgba(60,84,120,0.28)', x + 6, y, 9, 4);
+  rect(g, '#5a3d28', x - 1, y - 6, 3, 6);
+  let w = 11 + (variant >> 1), yb = y - 4;
+  for (let i = 0; i < tiers; i++) {
+    const top = yb - 14;
+    poly(g, dark, [x - w, yb, x + w + 1, yb, x + 0.5, top]);
+    poly(g, mid, [x - w, yb, x + 1, yb, x + 0.5, top]);
+    // snow on the upper left slope and along the skirt
+    line(g, '#ffffff', x - w + 2, yb - 2, x, top + 3);
+    line(g, '#ffffff', x - w + 4, yb - 2, x, top + 5);
+    line(g, '#dde7f1', x - w + 6, yb - 2, x + 1, top + 7);
+    for (let k = -w + 1; k <= w; k += 2) px(g, k < 2 ? '#ffffff' : '#c6d6e8', x + k, yb);
+    w -= 2;
+    yb -= 8;
+  }
+  rect(g, '#ffffff', x - 1, yb + 1, 3, 2);
+}
+
+// A bare winter tree with snow along its branches.
+export function drawBare(g, x, y, variant) {
+  const bark = '#5a4636', barkHi = '#7a6450';
+  ellipse(g, 'rgba(60,84,120,0.25)', x + 5, y, 7, 2);
+  rect(g, bark, x - 1, y - 16, 3, 16);
+  rect(g, barkHi, x - 1, y - 16, 1, 16);
+  const branches = [[-9, -27], [-5, -31], [1, -33], [7, -29], [10, -23], [-11, -21]];
+  branches.forEach(([dx, dy], k) => {
+    const sx = x, sy = y - 13 - (k % 3) * 2;
+    line(g, bark, sx, sy, x + dx, y + dy);
+    line(g, '#ffffff', sx + Math.sign(dx || 1), sy - 1, x + dx, y + dy - 1);
+    const fx = x + dx + (dx < 0 ? -3 : 3), fy = y + dy - 3 + ((k + variant) & 1);
+    line(g, bark, x + dx, y + dy, fx, fy);
+    px(g, '#ffffff', fx, fy - 1);
+  });
+}
+
+// A snowman, with a scarf.
+export function drawSnowman(g, x, y, variant) {
+  const scarf = ['#e23b2e', '#2f8f5a', '#3f78c2', '#e8a02e'][variant % 4];
+  ellipse(g, 'rgba(60,84,120,0.28)', x + 4, y, 7, 2);
+  disc(g, '#dde7f1', x, y - 5, 5);
+  disc(g, '#ffffff', x - 1, y - 6, 4);
+  disc(g, '#dde7f1', x, y - 13, 3);
+  disc(g, '#ffffff', x - 1, y - 14, 2);
+  rect(g, scarf, x - 3, y - 10, 7, 1);
+  rect(g, scarf, x + 2, y - 10, 1, 4);
+  px(g, '#1a1a22', x - 1, y - 14);
+  px(g, '#1a1a22', x + 1, y - 14);
+  px(g, '#f08a2e', x, y - 13);
+  px(g, '#1a1a22', x, y - 7);
+  px(g, '#1a1a22', x, y - 4);
+  rect(g, '#2a2a32', x - 2, y - 17, 5, 1);
+  rect(g, '#2a2a32', x - 1, y - 20, 3, 3);
+  line(g, '#5a4636', x - 5, y - 8, x - 9, y - 12);
+  line(g, '#5a4636', x + 5, y - 8, x + 9, y - 11);
+}
+
+const DRAW = {
+  oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush, palm: drawPalm, grass: drawGrass,
+  snowpine: drawSnowPine, bare: drawBare, snowman: drawSnowman,
+};
 const AX = 26, AY = 56;
 
 // Cached sprite for a tree kind and variant: { canvas, ax, ay }.

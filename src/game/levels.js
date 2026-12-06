@@ -13,10 +13,12 @@ const CAR_COLORS = ['#3f78c2', '#c8463a', '#e0b23a', '#4d9a63', '#8a8f99', '#d8d
 
 // Things a route can attach to a delivery house, and the config key that says
 // how many more of each a harder level gets.
-const HOUSE_HAZARDS = { dog: 'extraDogs', gull: 'extraGulls' };
+const HOUSE_HAZARDS = { dog: 'extraDogs', gull: 'extraGulls', snowbank: 'extraSnowbanks' };
 
 // Obstacles that share a lane are kept apart so they never stack up.
-const LANE_OF = { parkedCar: 'curb', trashCan: 'curb', oncoming: 'left', sandDrift: 'drift', surfer: 'cross' };
+const LANE_OF = {
+  parkedCar: 'curb', trashCan: 'curb', carolers: 'curb', oncoming: 'left', sandDrift: 'patch', ice: 'patch', surfer: 'cross',
+};
 
 export function levelCount(territories) {
   return territories.length * CONFIG.levels.perTerritory;

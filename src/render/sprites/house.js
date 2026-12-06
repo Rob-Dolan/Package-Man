@@ -191,6 +191,36 @@ export function drawHouse(g, ox, oy, h) {
     }
   }
 
+  // ---- Christmas decorations (festive houses) -------------------------------
+  // Lights under the eaves, a wreath on the door, and a porch dressed in
+  // garland and presents, which makes its edges harder to pick out.
+  if (d.festive) {
+    const LIGHTS = ['#ff4a3a', '#44d868', '#ffd23a', '#58b0ff'];
+    for (let dv = 3, k = 0; dv < Ln - 1; dv += 4, k++) {
+      const q = P(0, dv, H - 4 - (k & 1));
+      px(g, LIGHTS[k % 4], q[0], q[1]);
+    }
+    for (let x = 4, k = 0; x < D - 2; x += 5, k++) px(g, LIGHTS[(k + 1) % 4], ox + x, oy - H + 4 + (k & 1));
+    const wc = P(0, (d0 + d1) / 2, ph + 13);
+    rect(g, '#2f7f42', wc[0] - 2, wc[1] - 2, 4, 4);
+    px(g, d.door, wc[0] - 1, wc[1] - 1);
+    px(g, d.door, wc[0], wc[1]);
+    px(g, '#e23b2e', wc[0] - 1, wc[1] + 1);
+    // garland along the front edge of the porch
+    for (let dv = p0 + 1, k = 0; dv < p1; dv += 2, k++) {
+      const q = P(-PD, dv, ph + (h.porch.rail ? 7 : 1));
+      px(g, k % 4 === 3 ? '#e23b2e' : '#2f7f42', q[0], q[1]);
+    }
+    // presents by the door
+    const gifts = [[-PD + 3, d0 - 5, '#d8342c', '#ffe36a'], [-PD + 4, d1 + 2, '#2f8f5a', '#f6f2e6'], [-4, d1 + 5, '#3f78c2', '#ffd23a']];
+    for (const [du, dv, col, ribbon] of gifts) {
+      if (dv < p0 + 1 || dv > p1 - 5) continue;
+      box(g, P, du, dv, ph, 4, 4, 3, shade(col, 1.2), col, shade(col, 0.75));
+      const q = P(du + 2, dv + 2, ph + 3);
+      px(g, ribbon, q[0], q[1]);
+    }
+  }
+
   // ---- roof ----------------------------------------------------------------
   const rc = h.roof.color;
   const lit = shade(rc, 1.14), mid = rc, drk = shade(rc, 0.74), ridge = shade(rc, 1.34);

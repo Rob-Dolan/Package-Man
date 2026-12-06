@@ -15,7 +15,9 @@ import {
 import { parkVan, updateFoot, createDogs, updateDogs } from './foot.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { createTutor, updateTutor } from './lessons.js';
-import { createGulls, updateGulls, gullSteals, gullBusy, applyDrifts } from './gulls.js';
+import { createGulls, updateGulls, gullSteals, gullBusy } from './gulls.js';
+import { applyPatches } from './patches.js';
+import { buryPackage } from './snow.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -85,6 +87,7 @@ function makeFx(s) {
         wallChips(s, p.u, p.v, p.h + 2);
         s.events.push({ type: 'thud', power: 0.5 });
       } else {
+        if (!p.fragile && buryPackage(s, p)) { p.state = 'rest'; return; }     // gone into a snowbank
         const power = Math.min(1, info.speed / 260);
         landingPuff(s, p.u, p.v, p.h, power);
         if (info.speed > 45) s.events.push({ type: 'thud', power });
@@ -145,8 +148,8 @@ function updateDriving(s, input, dt) {
     parkVan(s);
     return;
   }
+  if (s.world.patches.length) applyPatches(s, dt);
   updateVan(van, input, dt);
-  if (s.world.drifts.length) applyDrifts(s, dt);
   if (s.features.throw) updateThrowing(s, input, dt);
 
   s.puffTimer -= dt * (0.4 + van.speed / CONFIG.van.cruiseSpeed);

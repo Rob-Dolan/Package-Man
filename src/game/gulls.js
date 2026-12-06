@@ -1,4 +1,4 @@
-// Beach town hazards that are not traffic: seagulls and sand drifts.
+// Seagulls (beach town).
 //
 // A seagull sits on the mailbox of a house flagged `gull`. A package that comes
 // to rest on that house's lawn or walkway is out in the open: the gull swoops
@@ -99,24 +99,3 @@ export function updateGulls(s, dt) {
 // A seagull is in the middle of taking a package (the route cannot be closed
 // out until it has settled that delivery).
 export const gullBusy = (s) => s.gulls.some((g) => g.state === 'swoop');
-
-// --- sand drifts --------------------------------------------------------------
-// Sand across a lane drags the van down to a crawl while it is in it.
-export function applyDrifts(s, dt) {
-  const van = s.van, B = CONFIG.beach;
-  let inSand = false;
-  for (const d of s.world.drifts) {
-    const du = (van.u - d.u) / (d.ru + 4), dv = (van.v - d.v) / d.rv;
-    if (du * du + dv * dv < 1) { inSand = true; break; }
-  }
-  if (inSand && van.speed > B.driftSpeed) van.speed = Math.max(B.driftSpeed, van.speed - B.driftDrag * dt);
-  if (inSand && van.speed > 6 && s.fxRand() < 0.6) {
-    spawn(s, {
-      u: van.u + (s.fxRand() - 0.5) * 16, v: van.v - CONFIG.van.length / 2 + s.fxRand() * 8, h: 1,
-      vu: (s.fxRand() - 0.5) * 30, vv: -20 - s.fxRand() * 30, vh: 20 + s.fxRand() * 25,
-      gravity: 160, life: 0.45, color: s.fxRand() < 0.5 ? '#ead8a2' : '#d6c187',
-    });
-  }
-  if (inSand && !van.inSand) s.events.push({ type: 'sand' });
-  van.inSand = inSand;
-}

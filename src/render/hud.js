@@ -7,6 +7,7 @@ import { drawText, textWidth } from './font.js';
 import { totalScore, currentDelivery, porchOnScreen } from '../game/deliveries.js';
 import { drawPackageIcon, drawFlameIcon, drawFragileBadge } from './sprites/marker.js';
 import { gullWatching } from '../game/gulls.js';
+import { hasSnowbank } from '../game/snow.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 export const HUD_HEIGHT = 19;
@@ -96,6 +97,9 @@ export function drawHud(g, s, opts = {}) {
   } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && gullWatching(s, d.house)) {
     hint = 'SEAGULL! ONLY THE PORCH IS SAFE HERE';
     hintColor = '#bfe8ff';
+  } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && hasSnowbank(d.house)) {
+    hint = 'DEEP SNOW! AIM FOR THE PORCH OR THE WALK';
+    hintColor = '#d8ecff';
   }
   if (hint) {
     const w = textWidth(hint, { font: 'small' });

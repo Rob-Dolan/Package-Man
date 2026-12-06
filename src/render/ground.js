@@ -1,6 +1,7 @@
 // The ground layer: road, sidewalks, lawns, walkways, yards, and whatever the
 // route's theme puts across the street and behind the houses (a park and woods
-// in the suburbs, a beach and dunes in the beach town). It is drawn per pixel into
+// in the suburbs, a beach and dunes in the beach town, and all of it under snow
+// in the Christmas village). It is drawn per pixel into
 // cached tiles the first time each part of the street scrolls into view.
 //
 // Low walls, hedges and fences are painted here too. A vertical face of height
@@ -9,6 +10,7 @@
 
 import { CONFIG } from '../config.js';
 import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL, shoreU } from '../game/world.js';
+import { bankShapes } from '../game/snow.js';
 import { hash2, vnoise, mod } from '../util.js';
 import { makeCanvas } from './pixel.js';
 
@@ -57,6 +59,17 @@ const B = Object.fromEntries(Object.entries({
   roadSand: '#cdb98a', roadSandDark: '#b8a476',
 }).map(([k, v]) => [k, pack(v)]));
 
+// Snow theme colours.
+const S = Object.fromEntries(Object.entries({
+  snow: '#f3f7fb', snowHi: '#ffffff', snowShade: '#dde7f1', snowBlue: '#c6d6e8', snowDeep: '#aebfd6',
+  bankBody: '#d3dfee', bankShade: '#aabdd8', bankEdge: '#7f96ba',
+  slush: '#a9b3bf', slushDark: '#8e98a6',
+  ice: '#bfe2f1', iceHi: '#f2fbff', iceDark: '#9fcbe0', iceEdge: '#d4ecf5',
+  rink: '#cfe9f3', rinkLine: '#eaf7fc', rinkDark: '#b4d6e6',
+  path: '#b7b0a4', pathDark: '#a39c90',
+  shrub: '#3f7a4a', firDark: '#1f4a3a', fir: '#2c6a4c', firGap: '#17382e',
+}).map(([k, v]) => [k, pack(v)]));
+
 let TH = 'suburb';          // theme of the world being drawn
 
 const LAWNS = [
@@ -95,17 +108,30 @@ function road(w, u, v, n) {
   if (ds >= 0 && ds < 6 && u >= 3 && u < L.roadRight - 3) return C.white;
   if (df >= 0 && df < 24) return (((u >> 3) + Math.floor(df / 8)) & 1) ? C.white : C.checkDark;
   if (u < 2 || u >= L.roadRight - 2) return C.gutter;
-  // sand drifts blown across a lane
-  for (const d of w.drifts) {
+  // sand drifts and sheets of ice lying across the road
+  for (const d of w.patches) {
     const dv = (v - d.v) / d.rv;
     if (dv < -1.25 || dv > 1.25) continue;
     const du = (u - d.u) / d.ru;
     const q = du * du + dv * dv + (vnoise(u / 7 + d.v, v / 13) - 0.5) * 0.55;
+    if (d.kind === 'ice') {
+      if (q < 0.85) {
+        if (mod(v - u * 2, 46) < 3 || hash2(u >> 3, v >> 4) < 9) return S.iceHi;      // glare streaks
+        return n < 26 ? S.iceDark : S.ice;
+      }
+      if (q < 1.05 && n < 170) return S.iceEdge;
+      continue;
+    }
     if (q < 0.8) {
       if (mod(v + (u >> 1), 9) < 2) return B.sandDark;
       return n > 232 ? B.sandLight : B.sand;
     }
     if (q < 1.05 && n < 150) return n < 60 ? B.roadSandDark : B.roadSand;
+  }
+  if (TH === 'snow') {                  // ploughed snow and slush along the edges
+    const e = Math.min(u - 2, L.roadRight - 3 - u);
+    if (e < 4) return n < 60 ? S.snowShade : S.snow;
+    if (e < 10 && n < 120 - e * 11) return n < 30 ? S.slushDark : S.slush;
   }
   if (TH === 'beach') {                 // sand dusting the edges of the road
     const e = Math.min(u - 2, L.roadRight - 3 - u);
@@ -125,7 +151,31 @@ function road(w, u, v, n) {
   return C.asphalt;
 }
 
+// --- snow theme ---------------------------------------------------------------
+function snow(u, v, n) {
+  if (n < 3) return S.snowHi;
+  const t = vnoise(u / 26 + 1.9, v / 52 + 6.3);        // soft drifts
+  if (t > 0.7) return S.snowHi;
+  if (t < 0.3) return n < 90 ? S.snowBlue : S.snowShade;
+  return n < 26 ? S.snowShade : S.snow;
+}
+
+// A snowbank: a rounded mound, lit from the upper left, with a hard outline
+// so it stands out from the snow around it.
+function mound(bank, u, v, n) {
+  const du = (u - bank.u) / bank.ru, dv = (v - bank.v) / bank.rv;
+  const q = du * du + dv * dv + (vnoise(u / 5 + bank.v, v / 9) - 0.5) * 0.22;
+  if (q >= 1) return 0;
+  const lit = du * 0.8 - dv * 0.6;                      // -1 on the lit upper left, +1 in shadow
+  if (q > 0.82) return S.bankEdge;                      // outline all the way round
+  if (lit > 0.45) return n < 80 ? S.bankEdge : S.bankShade;
+  if (lit > 0.05) return S.bankShade;
+  if (lit < -0.5) return S.snowHi;                      // the crest catching the light
+  return n > 225 ? S.snowHi : S.bankBody;
+}
+
 function sidewalk(v, n) {
+  if (TH === 'snow' && n < 70) return n < 22 ? S.snowShade : S.snow;      // shovelled, not swept
   if (mod(v, 28) < 2) return C.walkJoint;
   if (n < 18) return C.walkDark;
   if (n > 244) return C.walkLight;
@@ -172,6 +222,7 @@ function beachYard(tone, u, v, n) {
 
 function meadow(u, v, n) {
   if (TH === 'beach') return tufted(u, v, n, 0.34);
+  if (TH === 'snow') return snow(u, v, n);
   if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.72 && n < 34) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
   if (n < 12) return C.parkTuft;
   if (n > 247) return C.parkHi;
@@ -181,6 +232,16 @@ function meadow(u, v, n) {
 
 function park(u, v, n) {
   const pond = parkPond(u, v);
+  if (TH === 'snow') {                  // the pond is a skating rink, the path is shovelled
+    if (pond > POND_LEVEL) {
+      if (pond < POND_LEVEL + 0.014) return S.snowBlue;
+      if (mod(u * 3 + v, 61) < 2 || mod(u - v * 2, 97) < 2) return S.rinkLine;       // skate marks
+      return n < 30 ? S.rinkDark : S.rink;
+    }
+    const dp = Math.abs(u - parkPathCenter(v));
+    if (dp < 6) return dp > 4.6 ? S.snowShade : n < 40 ? S.pathDark : S.path;
+    return snow(u, v, n);
+  }
   if (pond > POND_LEVEL) {
     if (pond < POND_LEVEL + 0.014) return C.waterEdge;
     if (hash2(u >> 2, v >> 2) < 26 && ((u + (v >> 1)) & 3) < 2 && (v & 6) === 0) return C.waterHi;
@@ -194,6 +255,7 @@ function park(u, v, n) {
 
 function oppositeSide(u, v, n) {
   const beachy = TH === 'beach', W = beachy ? B : C;
+  if (TH === 'snow' && u < -14 && u >= -17) return u === -17 ? S.snowHi : S.snow;      // snow lying on the wall
   if (u >= -CONFIG.world.curbWidth) return C.curbTop;
   if (u >= -14) {
     if (!beachy) return u === -14 ? C.walkDark : sidewalk(v, n);
@@ -215,6 +277,7 @@ function oppositeSide(u, v, n) {
 
 function lawn(tone, u, v, n) {
   if (TH === 'beach') return beachYard(tone, u, v, n);
+  if (TH === 'snow') return snow(u, v, n);
   const pal = LAWNS[tone] || LAWNS[0];
   if (n < 10) return pal[2];
   if (n > 248) return pal[3];
@@ -228,6 +291,7 @@ function divider(hs, u, v, n) {
   if (hs.def.divider === 'hedge') {
     if (dv >= 12) {
       const uu = u - 6;
+      if (uu >= uA && uu < uB && TH === 'snow') return n < 40 ? S.snowShade : S.snowHi;     // snow-capped
       if (uu >= uA && uu < uB) return n < 70 ? C.hedgeHi : C.hedgeTop;
     } else {
       const h = dv >> 1, uu = u - h;
@@ -250,10 +314,17 @@ function frontYard(hs, u, v, n) {
     if (c) return c;
   }
   if (u >= hs.porch.u0 && v >= hs.porch.v0 && v < hs.porch.v1) return C.underPorch;
+  if (hs.snowbank) {
+    for (const bank of hs.banks || (hs.banks = bankShapes(hs))) {
+      const c = mound(bank, u, v, n);
+      if (c) return c;
+    }
+  }
   const wk = hs.walk;
   if (u < hs.porch.u0 && v >= wk.v0 && v < wk.v1) {
     const pal = WALKS[wk.style] || WALKS.stone;
     const dv = v - wk.v0;
+    if (TH === 'snow' && (dv < 2 || v >= wk.v1 - 2 || n < 26)) return dv === 0 ? S.snowShade : S.snow;
     if (dv === 0 || v >= wk.v1 - 2) return pal[1];
     if (mod(dv, 8) === 0) return pal[1];
     if (mod(u - L.lawnU0 + ((dv >> 3) & 1) * 3, 6) === 0) return pal[1];
@@ -261,6 +332,7 @@ function frontYard(hs, u, v, n) {
   }
   const dw = hs.driveway;
   if (dw && v >= dw.v0 && v < dw.v1) {
+    if (TH === 'snow' && n < 150) return n < 40 ? S.snowShade : S.snow;
     if (v === dw.v0 || v >= dw.v1 - 2) return C.driveEdge;
     if (mod(u - L.lawnU0, 25) === 24) return C.driveJoint;
     if (vnoise(u / 9 + hs.index * 3.1, v / 18) > 0.8) return C.driveStain;
@@ -268,6 +340,7 @@ function frontYard(hs, u, v, n) {
   }
   if (u >= L.frontU - 7 && v >= hs.bv0 && v < hs.bv1) {
     const fh = hash2(u >> 1, (v >> 2) + hs.index * 17);
+    if (TH === 'snow') return fh < 96 ? ((n & 1) ? S.snowHi : S.shrub) : S.snowShade;      // shrubs under snow
     if (fh < 96) return (n & 1) ? FLOWERS[(fh + hs.index) % 5] : C.leaf;
     return n < 60 ? C.mulchDark : C.mulch;
   }
@@ -276,6 +349,7 @@ function frontYard(hs, u, v, n) {
 
 function yardGrass(n) {
   if (TH === 'beach') return n < 14 ? B.sandDark : n > 244 ? B.sandLight : B.sand;
+  if (TH === 'snow') return n < 30 ? S.snowShade : n > 244 ? S.snowHi : S.snow;
   if (n < 12) return C.yardTuft;
   if (n > 247) return C.yardHi;
   return C.yard;
@@ -319,6 +393,11 @@ function woods(u, v) {
       if (d < best) { best = d; bx = X - px; by = Y - py; bh = hh; }
     }
   }
+  if (TH === 'snow') {                  // firs with snow on the lit side of each crown
+    if (best > 48) return S.firGap;
+    if (bx + by < -3) return best < 20 ? S.snowHi : S.snow;
+    return bx + by > 5 || best > 30 ? S.firDark : S.fir;
+  }
   if (best > 48) return C.woodsGap;
   const pal = WOODS[bh % 3];
   if (bx + by < -4) return pal[2];
@@ -330,7 +409,7 @@ function beyondFence(u, v, n) {
   const h = u - L.fenceU;
   if (h < 9) {
     const vv = v - 2 * h;
-    if (h >= 7) return C.fenceTop;
+    if (h >= 7) return TH === 'snow' ? S.snowHi : C.fenceTop;
     if (mod(vv, 24) < 4) return C.fencePost;
     if (mod(vv, 6) === 0) return C.fenceGap;
     return n < 30 ? C.fenceDark : C.fence;
@@ -342,7 +421,7 @@ function beyondFence(u, v, n) {
     if (rise > 0.66) return B.sandLight;
     return sand(u, v, n);
   }
-  if (h < 12) return C.woodsShadow;
+  if (h < 12) return TH === 'snow' ? S.snowDeep : C.woodsShadow;
   return woods(u, v);
 }
 

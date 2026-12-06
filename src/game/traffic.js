@@ -1,5 +1,6 @@
 // Obstacles: cars parked at the curb, trash cans in the gutter, oncoming
-// traffic in the left lane, and (in the beach town) surfers crossing the road. A collision stalls the van and costs points, but
+// traffic in the left lane, surfers crossing the road (beach town) and groups
+// of carolers singing in the road (Christmas village). A collision stalls the van and costs points, but
 // never ends the route.
 
 import { CONFIG } from '../config.js';
@@ -17,6 +18,9 @@ export function createTraffic(world) {
       obstacles.push({ kind: 'can', u: T.trashCanU, v: o.v, w: T.trashCanSize, len: T.trashCanSize * 2, hit: false, vu: 0, vv: 0 });
     } else if (o.type === 'oncoming') {
       triggers.push({ v: o.v, color: o.color, speed: o.speed ?? T.oncomingSpeed, fired: false });
+    } else if (o.type === 'carolers') {
+      const X = CONFIG.christmas;
+      obstacles.push({ kind: 'carolers', u: X.carolersU, v: o.v, w: X.carolersWidth, len: X.carolersLength, hit: false, heard: false, variant: obstacles.length });
     } else if (o.type === 'surfer') {
       crossers.push({ v: o.v, dir: o.dir === 1 ? 1 : -1, lead: o.lead ?? CONFIG.beach.surferLead, fired: false });
     }
@@ -97,6 +101,15 @@ export function updateTraffic(s, dt) {
         o.step += dt * 7;
       }
       if (o.u < L.parkU - 14 || o.u > L.lawnU0 + 2 || o.v < van.v - 300) { tr.obstacles.splice(i, 1); continue; }
+    } else if (o.kind === 'carolers') {
+      const gap = o.v - van.v;
+      if (!o.heard && gap < 250 && gap > 0) { o.heard = true; s.events.push({ type: 'carol' }); }
+      if (gap < 300 && gap > -140 && s.fxRand() < 0.05) {               // notes drifting up
+        s.particles.push({
+          u: o.u + (s.fxRand() - 0.5) * 16, v: o.v, h: 18, vu: (s.fxRand() - 0.5) * 10, vv: 0, vh: 16,
+          gravity: 0, drag: 0, life: 1.1, age: 0, color: s.fxRand() < 0.5 ? '#ffe36a' : '#ffffff', fade: null, size: 2, floor: 0,
+        });
+      }
     } else if (o.kind === 'can' && (o.vu || o.vv)) {
       o.u += o.vu * dt;
       o.v += o.vv * dt;

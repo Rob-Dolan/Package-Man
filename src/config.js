@@ -107,6 +107,7 @@ export const CONFIG = {
       minSpacing: 0.3,       // closest two obstacles in the same lane may sit, in house lots
       extraDogs: 1,
       extraGulls: 2,
+      extraSnowbanks: 2,
     },
     bannerSeconds: 2.6,      // how long the level name shows at the start
   },
@@ -159,6 +160,15 @@ export const CONFIG = {
     gullScareRadius: 30,     // screen pixels: a driver on foot this close scares a seagull off for good
     gullSwoopSpeed: 150,     // how fast a seagull closes on a package left in the open
     gullFlySpeed: 110,
+  },
+
+  // Christmas village hazards.
+  christmas: {
+    iceGrip: 1.5,            // how quickly steering takes hold on ice, per second (off ice it is instant)
+    iceBrakeFactor: 0.3,     // share of normal braking the van has on ice
+    carolersU: 76,           // where a group of carolers stands across the road (in our lane)
+    carolersWidth: 18,
+    carolersLength: 12,
   },
 
   // Par time. A clean run at cruise speed should finish close to it:

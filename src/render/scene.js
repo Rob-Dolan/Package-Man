@@ -13,6 +13,7 @@ import { getTree } from './sprites/tree.js';
 import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel, drawBoard } from './sprites/props.js';
 import { drawSurfer } from './sprites/surfer.js';
 import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
+import { drawCarolers } from './sprites/carolers.js';
 import { drawVan } from './sprites/van.js';
 import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
 import { drawCar, drawTrashCan } from './sprites/car.js';
@@ -93,6 +94,10 @@ function drawObstacleItem(g, s, o) {
     drawTrashCan(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.hit);
     return;
   }
+  if (o.kind === 'carolers') {
+    drawCarolers(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.variant, s.time);
+    return;
+  }
   if (o.kind === 'surfer') {
     drawSurfer(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.dir, o.step, o.variant);
     return;
@@ -146,7 +151,8 @@ function drawMarkers(g, s) {
     if (d.status === 'pending') {
       if (d === next) {
         const carried = s.mode === 'onFoot';
-        if (Math.floor(s.time * 5) % 2 === 0) drawPorchOutline(g, h, d.fragile ? '#ff6a5a' : '#ffe36a');
+        // (Routes can switch the outline off: decorated porches are meant to be harder to read.)
+        if (!s.route.hidePorchOutline && Math.floor(s.time * 5) % 2 === 0) drawPorchOutline(g, h, d.fragile ? '#ff6a5a' : '#ffe36a');
         drawTargetMarker(g, x, Math.max(y, 54), s.time, d.fragile && !carried ? true : d.fragile);
       } else {
         drawUpcomingMarker(g, x, y + 4, d.fragile);
@@ -187,6 +193,17 @@ function drawChargeMeter(g, s) {
   rect(g, 'rgba(255,255,255,0.4)', x + 1, y + hgt - 1 - fill, 1, fill);
   for (const k of [0.25, 0.5, 0.75]) rect(g, '#15131d', x + 3, y + hgt - 1 - Math.round(k * (hgt - 2)), 3, 1);
   if (t >= 1 && Math.floor(s.time * 10) % 2 === 0) rect(g, '#ffffff', x, y, 6, 1);
+}
+
+// Snow falling across the whole view (snow theme).
+function drawSnowfall(g, t) {
+  for (let i = 0; i < 46; i++) {
+    const speed = 16 + (i % 5) * 5, sway = Math.sin(t * (0.6 + (i % 7) * 0.13) + i) * 5;
+    const x = ((i * 53 + sway + t * (4 + (i % 3) * 3)) % (VW + 10) + VW + 10) % (VW + 10) - 5;
+    const y = ((i * 37 + t * speed) % (VH + 6)) - 3;
+    g.fillStyle = i % 4 === 0 ? '#dfe9f3' : '#ffffff';
+    g.fillRect(Math.round(x), Math.round(y), i % 6 === 0 ? 2 : 1, i % 6 === 0 ? 2 : 1);
+  }
 }
 
 function lowerBound(list, v) {
@@ -235,6 +252,7 @@ export function drawScene(g, s) {
   items.sort((a, b) => b.key - a.key);
   for (const it of items) it.draw(g, s, it.ref);
 
+  if (world.theme === 'snow') drawSnowfall(g, s.time);
   drawMarkers(g, s);
   drawParticles(g, s);
   drawPopups(g, s);

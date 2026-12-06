@@ -3,9 +3,10 @@
 // territory, write its route file and add it to the end of this list.
 import mapleHeights from './maple-heights.js';
 import beachTown from './beach-town.js';
+import christmasVillage from './christmas-village.js';
 import rookieRow from './rookie-row.js';
 
-export const TERRITORIES = [mapleHeights, beachTown];
+export const TERRITORIES = [mapleHeights, beachTown, christmasVillage];
 
 // The optional tutorial level offered on the title screen.
 export const TUTORIAL = rookieRow;

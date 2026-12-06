@@ -13,6 +13,9 @@ export function createVan() {
     grace: 0,                      // seconds left passing through obstacles
     braking: false,
     steer: 0,
+    slide: 0,                      // sideways speed (lags behind the steering on ice)
+    onIce: false,
+    inSand: false,
   };
 }
 
@@ -32,7 +35,8 @@ export function updateVan(van, input, dt) {
   }
   const up = input.held('ArrowUp'), down = input.held('ArrowDown');
   van.braking = down;
-  if (down) van.speed = Math.max(V.crawlSpeed, van.speed - V.brake * dt);
+  const brake = V.brake * (van.onIce ? CONFIG.christmas.iceBrakeFactor : 1);
+  if (down) van.speed = Math.max(V.crawlSpeed, van.speed - brake * dt);
   else if (up) van.speed = Math.min(V.maxSpeed, van.speed + V.accel * dt);
   else if (van.speed < V.cruiseSpeed) van.speed = Math.min(V.cruiseSpeed, van.speed + V.settle * dt);
   else van.speed = Math.max(V.cruiseSpeed, van.speed - V.settle * dt);
@@ -41,5 +45,10 @@ export function updateVan(van, input, dt) {
   van.steer = (input.held('ArrowRight') ? 1 : 0) - (input.held('ArrowLeft') ? 1 : 0);
   const grip = clamp(van.speed / V.cruiseSpeed, V.steerSlowFactor, 1);
   const { minU, maxU } = vanLimits();
-  van.u = clamp(van.u + van.steer * V.steerSpeed * grip * dt, minU, maxU);
+  // On ice the van answers the wheel slowly and keeps sliding after it is let go.
+  const wanted = van.steer * V.steerSpeed * grip;
+  van.slide = van.onIce ? van.slide + (wanted - van.slide) * Math.min(1, CONFIG.christmas.iceGrip * dt) : wanted;
+  const next = van.u + van.slide * dt;
+  van.u = clamp(next, minU, maxU);
+  if (van.u !== next) van.slide = 0;           // stopped by the edge of the road
 }
