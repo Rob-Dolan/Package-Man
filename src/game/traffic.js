@@ -1,14 +1,15 @@
-// Obstacles: cars parked at the curb, trash cans in the gutter, and oncoming
-// traffic in the left lane. A collision stalls the van and costs points, but
+// Obstacles: cars parked at the curb, trash cans in the gutter, oncoming
+// traffic in the left lane, and (in the beach town) surfers crossing the road. A collision stalls the van and costs points, but
 // never ends the route.
 
 import { CONFIG } from '../config.js';
 import { popup } from './deliveries.js';
 import { crashDebris, dustPuff } from './particles.js';
+import { LAYOUT as L } from './world.js';
 
 export function createTraffic(world) {
   const T = CONFIG.traffic;
-  const obstacles = [], triggers = [];
+  const obstacles = [], triggers = [], crossers = [];
   for (const o of world.obstacles) {
     if (o.type === 'parkedCar') {
       obstacles.push({ kind: 'car', oncoming: false, u: T.parkedU, v: o.v, w: T.carWidth, len: T.carLength, color: o.color, hit: false });
@@ -16,10 +17,13 @@ export function createTraffic(world) {
       obstacles.push({ kind: 'can', u: T.trashCanU, v: o.v, w: T.trashCanSize, len: T.trashCanSize * 2, hit: false, vu: 0, vv: 0 });
     } else if (o.type === 'oncoming') {
       triggers.push({ v: o.v, color: o.color, speed: o.speed ?? T.oncomingSpeed, fired: false });
+    } else if (o.type === 'surfer') {
+      crossers.push({ v: o.v, dir: o.dir === 1 ? 1 : -1, lead: o.lead ?? CONFIG.beach.surferLead, fired: false });
     }
   }
   triggers.sort((a, b) => a.v - b.v);
-  return { obstacles, triggers };
+  crossers.sort((a, b) => a.v - b.v);
+  return { obstacles, triggers, crossers };
 }
 
 function overlaps(van, o, slackU, slackV) {
@@ -44,7 +48,7 @@ function crash(s, o) {
   if (o.kind === 'can') {
     o.vu = 55;
     o.vv = 90;
-  } else if (o.oncoming) {
+  } else if (o.oncoming || o.kind === 'surfer') {
     o.wait = C.stallSeconds + 0.4;
   }
 }
@@ -62,6 +66,18 @@ export function updateTraffic(s, dt) {
     });
   }
 
+  // Surfers set off across the road as the van comes near their crossing.
+  const B = CONFIG.beach;
+  tr.crossers.forEach((c, i) => {
+    if (c.fired || van.v < c.v - c.lead) return;
+    c.fired = true;
+    tr.obstacles.push({
+      kind: 'surfer', dir: c.dir, v: c.v,
+      u: c.dir < 0 ? L.sidewalkU0 + 6 : L.parkU - 8,        // from the houses, or from the beach
+      w: B.surferWidth, len: B.surferLength, hit: false, wait: 0, step: 0, variant: i,
+    });
+  });
+
   const vanStopped = s.mode === 'onFoot' || van.stall > 0;
   for (let i = tr.obstacles.length - 1; i >= 0; i--) {
     const o = tr.obstacles[i];
@@ -74,6 +90,13 @@ export function updateTraffic(s, dt) {
       o.braking = blocked || o.wait > 0;
       if (!o.braking) o.v -= o.speed * dt;
       if (gap < -420) { tr.obstacles.splice(i, 1); continue; }
+    } else if (o.kind === 'surfer') {
+      if (o.wait > 0) o.wait -= dt;
+      else {
+        o.u += o.dir * B.surferSpeed * dt;
+        o.step += dt * 7;
+      }
+      if (o.u < L.parkU - 14 || o.u > L.lawnU0 + 2 || o.v < van.v - 300) { tr.obstacles.splice(i, 1); continue; }
     } else if (o.kind === 'can' && (o.vu || o.vv)) {
       o.u += o.vu * dt;
       o.v += o.vv * dt;

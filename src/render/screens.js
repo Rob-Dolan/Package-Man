@@ -138,58 +138,98 @@ export function drawPause(g, t) {
   drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 134, DIM, { align: 'center', font: 'small' });
 }
 
-// info: { high, isNewHigh, nextName }. t is seconds since the scorecard appeared.
-// After the tutorial level the score is not saved and Enter starts `nextName`.
+// The level name, shown for a moment when a level starts.
+export function drawLevelBanner(g, level, name, t) {
+  const fade = t < 0.15 ? t / 0.15 : 1;
+  const w = Math.round(230 * fade), x = Math.round((VW - w) / 2);
+  rect(g, 'rgba(21,19,29,0.82)', x, 58, w, 44);
+  rect(g, EDGE, x, 58, w, 1);
+  rect(g, EDGE, x, 101, w, 1);
+  if (fade < 1) return;
+  const head = `LEVEL ${level}`;
+  bigText(g, head, Math.round((VW - textWidth(head, { scale: 3 })) / 2), 64, 3, '#fbf1d0', '#e6c88a');
+  drawText(g, name, VW / 2, 90, '#7fe6d8', { align: 'center' });
+}
+
+// The end-of-route scorecard. t is seconds since it appeared. info:
+//   mode      'tutorial' | 'cleared' | 'failed' | 'final'
+//   level     level number (not for the tutorial)
+//   runTotal  points banked over the run, including this level if it was cleared
+//   high, isNewHigh
+//   nextName  what Enter starts next
 // Returns how many rows are showing, so the caller can tick as they appear.
 export function drawScorecard(g, s, t, info) {
   const sc = s.score, total = totalScore(sc);
   rect(g, 'rgba(12,11,18,0.55)', 0, 0, VW, VH);
-  const px = 62, pw = VW - 124, py = 12, ph = VH - 24;
+  const px = 62, pw = VW - 124, py = 8, ph = VH - 16;
   panel(g, px, py, pw, ph);
-  const practice = !!s.route.tutorial;
-  const heading = practice ? 'TUTORIAL COMPLETE' : 'ROUTE COMPLETE';
-  bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 9, 2, '#fbf1d0', '#e6c88a');
-  drawText(g, s.route.name, VW / 2, py + 29, DIM, { align: 'center', font: 'small' });
+  const failed = info.mode === 'failed';
+  const heading = {
+    tutorial: 'TUTORIAL COMPLETE',
+    cleared: `LEVEL ${info.level} CLEARED`,
+    failed: `LEVEL ${info.level} NOT CLEARED`,
+    final: 'ALL LEVELS CLEARED',
+  }[info.mode];
+  bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 8, 2,
+    failed ? '#ffd0c8' : '#fbf1d0', failed ? '#f08a78' : '#e6c88a', failed ? '#3a1410' : '#2a1a10');
+  const under = info.mode === 'tutorial' ? s.route.name : `${s.route.name} - LEVEL ${info.level}`;
+  drawText(g, under, VW / 2, py + 28, DIM, { align: 'center', font: 'small' });
 
   const lx = px + 14, rx = px + pw - 14;
   const shown = Math.max(0, Math.min(6, Math.floor((t - 0.4) / 0.38) + 1));
-  let y = py + 44;
-  const row = (i, label, detail, value, color = TEXT) => {
+  let y = py + 40;
+  const row = (i, label, detail, value, color = TEXT, detailColor = DIM) => {
     if (i < shown) {
       drawText(g, label, lx, y, TEXT);
-      if (detail) drawText(g, detail, lx + textWidth(label) + 8, y + 2, DIM, { font: 'small' });
+      if (detail) drawText(g, detail, lx + textWidth(label) + 8, y + 2, detailColor, { font: 'small' });
       drawText(g, value, rx, y, color, { align: 'right' });
     }
-    y += 14;
+    y += 13;
   };
   const pens = [];
   if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
-  row(0, 'DELIVERIES', `${sc.delivered} OF ${s.deliveries.length}`, String(sc.delivery));
+  const all = sc.delivered === s.deliveries.length;
+  row(0, 'DELIVERIES', `${sc.delivered} OF ${s.deliveries.length}`, String(sc.delivery), TEXT, all ? '#8ff0a0' : '#ff8a7a');
   row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
   row(2, 'TIME BONUS', `${formatTime(s.clock)} / PAR ${formatTime(s.par)}`, `+${sc.timeBonus}`, '#8ff0a0');
   row(3, 'PENALTIES', pens.join(' ') || 'NONE', String(sc.penalties), sc.penalties < 0 ? '#ff8a7a' : TEXT);
 
   rect(g, EDGE, lx, y - 2, pw - 28, 1);
-  y += 5;
+  y += 4;
   if (shown > 4) {
-    drawText(g, 'TOTAL', lx, y + 4, TEXT);
+    drawText(g, info.mode === 'tutorial' ? 'TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
     const count = Math.min(1, Math.max(0, (t - 0.4 - 4 * 0.38) / 0.7));
-    bigText(g, formatScore(Math.round(total * count)), rx - textWidth('000000', { scale: 2 }), y, 2, '#fff6c0', GOLD);
+    bigText(g, formatScore(Math.round(total * count)), rx - textWidth('000000', { scale: 2 }), y, 2,
+      failed ? '#c9c2d8' : '#fff6c0', failed ? '#8f8aa6' : GOLD);
   }
-  y += 24;
+  y += 22;
   if (shown > 5) {
-    if (practice) {
-      drawText(g, 'PRACTICE RUN - SCORE NOT SAVED', VW / 2, y, DIM, { align: 'center' });
+    if (info.mode === 'tutorial') {
+      drawText(g, 'PRACTICE RUN - SCORE NOT SAVED', VW / 2, y + 4, DIM, { align: 'center' });
     } else {
-      drawText(g, 'HIGH SCORE', lx, y, DIM);
-      drawText(g, formatScore(info.high), rx, y, info.isNewHigh ? '#8ff0a0' : DIM, { align: 'right' });
-      if (info.isNewHigh && blink(t, 4)) drawText(g, 'NEW!', rx - 44, y, GOLD, { align: 'right' });
+      if (failed) {
+        const missing = s.deliveries.length - sc.delivered;
+        const why = `${missing} PACKAGE${missing === 1 ? '' : 'S'} DID NOT SCORE - ALL ${s.deliveries.length} ARE NEEDED`;
+        drawText(g, why, VW / 2, y - 3, '#ff8a7a', { align: 'center', font: 'small' });
+        drawText(g, 'THIS ATTEMPT IS NOT ADDED TO YOUR RUN', VW / 2, y + 4, DIM, { align: 'center', font: 'small' });
+      }
+      const yr = failed ? y + 13 : y;
+      drawText(g, 'RUN TOTAL', lx, yr, TEXT);
+      drawText(g, formatScore(info.runTotal), rx, yr, failed ? TEXT : '#fff6c0', { align: 'right' });
+      drawText(g, 'HIGH SCORE', lx, yr + 11, DIM);
+      drawText(g, formatScore(info.high), rx, yr + 11, info.isNewHigh ? '#8ff0a0' : DIM, { align: 'right' });
+      if (info.isNewHigh && blink(t, 4)) drawText(g, 'NEW!', rx - 44, yr + 11, GOLD, { align: 'right' });
     }
-    const again = practice ? `ENTER: START ${info.nextName}` : 'ENTER: PLAY AGAIN';
-    if (blink(t)) drawText(g, again, VW / 2, py + ph - 24, GOLD, { align: 'center' });
-    drawText(g, 'ESC: TITLE SCREEN', VW / 2, py + ph - 12, DIM, { align: 'center', font: 'small' });
+    const prompt = {
+      tutorial: `ENTER: START ${info.nextName}`,
+      cleared: `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
+      failed: `ENTER: TRY LEVEL ${info.level} AGAIN`,
+      final: 'ENTER: BACK TO THE TITLE SCREEN',
+    }[info.mode];
+    if (blink(t)) drawText(g, prompt, VW / 2, py + ph - 22, GOLD, { align: 'center' });
+    drawText(g, info.mode === 'final' ? 'MORE TERRITORIES ARE ON THE WAY' : 'ESC: TITLE SCREEN', VW / 2, py + ph - 10, DIM, { align: 'center', font: 'small' });
   }
   return shown;
 }

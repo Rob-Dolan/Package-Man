@@ -1,15 +1,18 @@
 // Boot, canvas scaling, the fixed-timestep main loop and the screen flow:
-// title (tutorial or skip) -> route (pause with Esc) -> scorecard -> play again.
-// The optional tutorial level leads into the first regular route.
+// title (tutorial or skip) -> level (pause with Esc) -> scorecard -> next level.
+// A run plays the levels in order. Clearing a level (every package scores)
+// banks its points and moves on; otherwise the same level is played again.
+// The optional tutorial level leads into level 1.
 
 import { CONFIG } from './config.js';
 import { input, attachKeyboard } from './input.js';
-import { ROUTES, TUTORIAL } from './routes/index.js';
+import { TERRITORIES, TUTORIAL } from './routes/index.js';
 import { createSession, updateSession } from './game/session.js';
 import { totalScore } from './game/deliveries.js';
+import { levelInfo, routeForLevel, levelCleared } from './game/levels.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
-import { drawTitle, drawLesson, drawPause, drawScorecard, TITLE_CHOICES } from './render/screens.js';
+import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, TITLE_CHOICES } from './render/screens.js';
 import { createAudio } from './audio/audio.js';
 
 const { width: VW, height: VH } = CONFIG.view;
@@ -44,19 +47,22 @@ function writeSave() {
 // --- screens ------------------------------------------------------------------
 const STEP = 1 / 60;
 const NO_INPUT = { held: () => false, pressed: () => false };
-const route = ROUTES[0];
 const save = loadSave();
 
 let screen = 'title';                 // title | play | paused | score
 let choice = save.played ? 1 : 0;     // title menu line: first timers start on the tutorial
 let screenTime = 0;                   // seconds on the current screen
-let session = null;                   // the route being played
-let attract = newAttract();           // a driverless run behind the title screens
-let isNewHigh = false;
+let session = null;                   // the level being played
+let attract = newAttract();           // a driverless run behind the title screen
 let rowsShown = 0;
 
+// The run: which level is being played and the points banked from the levels
+// cleared so far. `card` describes the scorecard after a level ends.
+const run = { level: 1, banked: 0 };
+let card = null;
+
 function newAttract() {
-  const s = createSession(route);
+  const s = createSession(TERRITORIES[0]);
   s.van.u = CONFIG.world.laneWidth + 8;       // down the middle, clear of every obstacle
   return s;
 }
@@ -73,9 +79,54 @@ function toTitle() {
   go('title');
 }
 
-function startRoute(which) {
-  session = createSession(which);
+function startTutorial() {
+  session = createSession(TUTORIAL);
   go('play');
+}
+
+function startLevel(number) {
+  run.level = number;
+  session = createSession(routeForLevel(TERRITORIES, number));
+  session.run = { level: number, banked: run.banked };
+  go('play');
+}
+
+function startRun() {
+  run.banked = 0;
+  startLevel(1);
+}
+
+// The route has been driven to the end: work out what the scorecard says.
+function finishRoute() {
+  save.played = true;
+  if (session.route.tutorial) {
+    card = { mode: 'tutorial', nextName: TERRITORIES[0].name };      // practice: never saved
+  } else {
+    const info = levelInfo(TERRITORIES, run.level);
+    const cleared = levelCleared(session);
+    if (cleared) run.banked += totalScore(session.score);
+    const isNewHigh = cleared && run.banked > save.highScore;
+    if (isNewHigh) save.highScore = run.banked;
+    card = {
+      mode: !cleared ? 'failed' : info.isLast ? 'final' : 'cleared',
+      level: run.level,
+      runTotal: run.banked,
+      high: save.highScore,
+      isNewHigh,
+      nextName: cleared && !info.isLast ? levelInfo(TERRITORIES, run.level + 1).territory.name : '',
+    };
+  }
+  writeSave();
+  rowsShown = 0;
+  go('score');
+}
+
+// Enter on the scorecard.
+function afterScorecard() {
+  if (card.mode === 'tutorial') startRun();
+  else if (card.mode === 'cleared') startLevel(run.level + 1);
+  else if (card.mode === 'failed') startLevel(run.level);
+  else toTitle();
 }
 
 function step() {
@@ -91,7 +142,7 @@ function step() {
       audio.sfx({ type: 'tick' });
     } else if (input.pressed('Enter') || input.pressed('Space')) {
       audio.sfx({ type: 'ui' });
-      startRoute(TITLE_CHOICES[choice].id === 'tutorial' ? TUTORIAL : route);
+      if (TITLE_CHOICES[choice].id === 'tutorial') startTutorial(); else startRun();
     }
   } else if (screen === 'play') {
     if (input.pressed('Escape')) {
@@ -101,16 +152,7 @@ function step() {
       updateSession(session, input, STEP);
       for (const e of session.events) audio.sfx(e);
       session.events.length = 0;
-      if (session.mode === 'finished') {
-        // The tutorial level is practice: its score is never saved.
-        const total = totalScore(session.score);
-        isNewHigh = !session.route.tutorial && total > save.highScore;
-        if (isNewHigh) save.highScore = total;
-        save.played = true;
-        writeSave();
-        rowsShown = 0;
-        go('score');
-      }
+      if (session.mode === 'finished') finishRoute();
     }
   } else if (screen === 'paused') {
     if (input.pressed('Escape')) {
@@ -124,7 +166,7 @@ function step() {
     session.events.length = 0;
     if (input.pressed('Enter')) {
       if (screenTime < 3.2) screenTime = 3.2;          // first press skips the count-up
-      else { audio.sfx({ type: 'ui' }); startRoute(route); }     // after the tutorial too
+      else { audio.sfx({ type: 'ui' }); afterScorecard(); }
     } else if (input.pressed('Escape')) {
       toTitle();
     }
@@ -149,9 +191,12 @@ function render() {
   drawScene(g, session);
   drawHud(g, session, { muted: audio.muted });
   if (session.tutor.active) drawLesson(g, session.tutor.active);
+  if (screen === 'play' && session.run.level && session.time < CONFIG.levels.bannerSeconds) {
+    drawLevelBanner(g, session.run.level, session.route.name, session.time);
+  }
   if (screen === 'paused') drawPause(g, screenTime);
   if (screen === 'score') {
-    const shown = drawScorecard(g, session, screenTime, { high: save.highScore, isNewHigh, nextName: route.name });
+    const shown = drawScorecard(g, session, screenTime, card);
     if (shown > rowsShown) { rowsShown = shown; audio.sfx({ type: 'tick' }); }
   }
 }
@@ -172,6 +217,9 @@ window.__pp = {
   get screen() { return screen; },
   get high() { return save.highScore; },
   get choice() { return choice; },
+  get run() { return run; },
+  get card() { return card; },
+  startLevel,
   input,
   CONFIG,
   audio,

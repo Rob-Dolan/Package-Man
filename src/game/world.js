@@ -37,6 +37,18 @@ export function setCamera(cam, vanV) {
   cam.x = cam.y + CONFIG.view.anchorY - CONFIG.view.anchorX;
 }
 
+// --- themes -------------------------------------------------------------------
+// A route's `theme` restyles the street: what grows in the yards and what lies
+// across the road. The renderer (render/ground.js) has the matching colours.
+const SCENERY = {
+  suburb: { yard: ['oak', 'pine', 'birch', 'oak'], field: ['oak', 'pine', 'birch', 'bush', 'bush'], far: 'park' },
+  beach: { yard: ['palm', 'palm', 'bush', 'grass'], field: ['palm', 'grass', 'grass', 'bush', 'grass'], far: 'beach' },
+};
+
+// Beach theme: where the sea meets the sand across the road (u gets smaller
+// toward the water).
+export const shoreU = (v) => -104 + 14 * Math.sin(v / 120) + 5 * Math.sin(v / 41);
+
 // --- park scenery on the far side of the street (shared with the renderer) --
 export const parkPathCenter = (v) => -84 + 30 * Math.sin(v / 150) + 10 * Math.sin(v / 47);
 export const parkPond = (u, v) => (u < -44 ? vnoise(u / 64 + 31.7, v / 128 + 9.3) : 0);
@@ -91,6 +103,7 @@ export function buildWorld(route) {
       porch, door, walk, driveway, windows,
       deliver: !!raw.deliver,
       dog: !!raw.dog,
+      gull: !!raw.gull,
       dogSide: raw.dog === 'left' || raw.dog === 'right' ? raw.dog : null,   // null: picked at random each run
       deliveryIndex: -1,
       sprite: null,          // cached drawing, cleared when a window breaks
@@ -111,6 +124,16 @@ export function buildWorld(route) {
     return { ...o, v: even(h.v0 + o.along * (h.v1 - h.v0)) };
   });
 
+  // Sand drifts lie on the road itself: an oval patch filling one lane.
+  const lane = W.laneWidth;
+  const drifts = obstacles.filter((o) => o.type === 'sandDrift').map((o) => ({
+    v: o.v,
+    u: o.lane === 'left' ? lane / 2 : lane * 1.5,
+    ru: lane / 2 - 3,
+    rv: (o.length ?? 84) / 2,
+  }));
+  const theme = SCENERY[route.theme] ? route.theme : 'suburb';
+
   // Tutorial cards, in the order the van reaches them.
   const lessons = (route.lessons || []).map((l) => {
     const h = l.house == null ? null : houses[l.house];
@@ -130,16 +153,17 @@ export function buildWorld(route) {
   }
 
   return {
-    route, houses, deliveries, obstacles, lessons,
-    decor: buildDecor(houses, rand, lastHouseV, endV),
+    route, theme, houses, deliveries, obstacles, lessons, drifts,
+    decor: buildDecor(houses, rand, lastHouseV, endV, theme),
     startLineV, finishV, endV, lastHouseV,
     length: finishV - W.vanStartV,
     houseAt,
   };
 }
 
-function buildDecor(houses, rand, lastHouseV, endV) {
+function buildDecor(houses, rand, lastHouseV, endV, theme) {
   const out = [];
+  const S = SCENERY[theme];
   const pick = (list) => list[(rand() * list.length) | 0];
   const tree = (type, u, v) => out.push({ kind: 'tree', type, variant: (rand() * 4) | 0, u: Math.round(u), v: even(v) });
 
@@ -147,25 +171,37 @@ function buildDecor(houses, rand, lastHouseV, endV) {
     for (const t of h.def.trees || []) tree(t.type, t.u, h.v0 + t.at * (h.v1 - h.v0));
     out.push({ kind: 'mailbox', house: h, u: LAYOUT.lawnU0 + 3, v: h.walk.v1 + 8 });
     if (rand() < 0.75) {
-      tree(pick(['oak', 'pine', 'birch', 'oak']), LAYOUT.frontU + h.depth + 16 + rand() * 24, h.v0 + 4 + rand() * 12);
+      tree(pick(S.yard), LAYOUT.frontU + h.depth + 16 + rand() * 24, h.v0 + 4 + rand() * 12);
     }
   }
 
   // Open fields before the first house and after the last one.
   const field = (from, to) => {
     for (let v = from; v < to; v += 26 + rand() * 30) {
-      tree(pick(['oak', 'pine', 'birch', 'bush', 'bush']), LAYOUT.lawnU0 + 14 + rand() * 170, v);
+      tree(pick(S.field), LAYOUT.lawnU0 + 14 + rand() * 170, v);
     }
   };
   field(-240, W.startGap - 24);
   field(lastHouseV + 24, endV);
 
-  // Park across the street.
-  for (let v = -300; v < endV; v += 20 + rand() * 22) {
-    const u = LAYOUT.parkU - 12 - rand() * 200;
-    if (parkPond(u, v) > POND_LEVEL - 0.08) continue;
-    if (Math.abs(u - parkPathCenter(v)) < 13) continue;
-    tree(pick(['oak', 'oak', 'pine', 'birch', 'bush']), u, v);
+  if (S.far === 'beach') {
+    // The beach across the street: umbrellas, towels and surfboards on the dry sand.
+    for (let v = -300; v < endV; v += 16 + rand() * 20) {
+      const shore = shoreU(v);
+      const u = LAYOUT.parkU - 8 - rand() * (LAYOUT.parkU - 16 - shore);
+      if (u < shore + 10) continue;
+      const kind = pick(['umbrella', 'umbrella', 'towel', 'towel', 'board', 'grass']);
+      if (kind === 'grass') tree('grass', u, v);
+      else out.push({ kind, variant: (rand() * 5) | 0, u: Math.round(u), v: even(v) });
+    }
+  } else {
+    // Park across the street.
+    for (let v = -300; v < endV; v += 20 + rand() * 22) {
+      const u = LAYOUT.parkU - 12 - rand() * 200;
+      if (parkPond(u, v) > POND_LEVEL - 0.08) continue;
+      if (Math.abs(u - parkPathCenter(v)) < 13) continue;
+      tree(pick(['oak', 'oak', 'pine', 'birch', 'bush']), u, v);
+    }
   }
 
   // Street furniture.
@@ -209,5 +245,7 @@ export function parSeconds(world, fragileCount, fromV = null) {
   const override = P.overrideSeconds[world.route.id];
   if (override && fromV == null) return override;
   const distance = fromV == null ? world.length : world.finishV - fromV;
-  return Math.round(distance / CONFIG.van.cruiseSpeed + P.secondsPerFragile * fragileCount + P.bufferSeconds);
+  const drifts = world.drifts.filter((d) => fromV == null || d.v > fromV).length;
+  return Math.round(distance / CONFIG.van.cruiseSpeed + P.secondsPerFragile * fragileCount
+    + CONFIG.beach.driftParSeconds * drifts + P.bufferSeconds);
 }

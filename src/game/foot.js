@@ -7,6 +7,7 @@ import { LAYOUT as L, rowOf, zoneAt } from './world.js';
 import { placePackage } from './packages.js';
 import { currentDelivery, porchOnScreen, resolveDelivery, popup } from './deliveries.js';
 import { fragileShatter, successSparkle, dustPuff } from './particles.js';
+import { gullSteals } from './gulls.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 
@@ -52,7 +53,7 @@ function setDown(s, dr) {
     p.state = 'broken';
     fragileShatter(s, p.u, p.v, p.h);
     resolveDelivery(s, d, 'broken', at);
-  } else {
+  } else if (!gullSteals(s, d, zone, p)) {
     resolveDelivery(s, d, zone, at);
     if (zone === 'porch') successSparkle(s, p.u, p.v, p.h, d.fragile || s.streak >= 3);
   }

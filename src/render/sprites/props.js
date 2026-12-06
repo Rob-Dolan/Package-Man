@@ -43,6 +43,44 @@ export function drawBench(g, x, y) {
   }
 }
 
+const BEACH_COLORS = ['#e8493c', '#3f9ad0', '#f4c53a', '#3fb58a', '#e879a8'];
+
+// Beach umbrella planted in the sand.
+export function drawUmbrella(g, x, y, variant) {
+  const col = BEACH_COLORS[variant % 5];
+  ellipse(g, SHADOW, x + 7, y, 9, 3);
+  rect(g, '#f2efe6', x, y - 14, 1, 14);
+  const rows = [3, 6, 8, 9, 10, 10];
+  rows.forEach((half, i) => {
+    const yy = y - 20 + i;
+    for (let dx = -half; dx <= half; dx++) {
+      const stripe = Math.floor((dx + 12) / 4) & 1;
+      px(g, stripe ? col : '#fbf7ec', x + dx, yy);
+    }
+  });
+  for (let dx = -10; dx <= 10; dx += 4) rect(g, shade(col, 0.72), x + dx, y - 14, 2, 1);
+  px(g, '#f2efe6', x, y - 21);
+}
+
+// A beach towel lying on the sand.
+export function drawTowel(g, x, y, variant) {
+  const col = BEACH_COLORS[(variant + 2) % 5];
+  const P = makeP(x, y);
+  quad(g, col, P(0, 0, 0), P(9, 0, 0), P(9, 16, 0), P(0, 16, 0));
+  for (const dv of [3, 8, 13]) quad(g, '#fbf7ec', P(0, dv, 0), P(9, dv, 0), P(9, dv + 2, 0), P(0, dv + 2, 0));
+}
+
+// A surfboard stood up in the sand.
+export function drawBoard(g, x, y, variant) {
+  const col = BEACH_COLORS[(variant + 1) % 5];
+  ellipse(g, SHADOW, x + 4, y, 5, 1);
+  rect(g, col, x - 1, y - 17, 4, 17);
+  rect(g, col, x, y - 19, 2, 2);
+  rect(g, shade(col, 1.35), x - 1, y - 17, 1, 16);
+  rect(g, '#fbf7ec', x, y - 18, 2, 18);
+  rect(g, shade(col, 0.7), x + 2, y - 16, 1, 16);
+}
+
 export function drawHydrant(g, x, y) {
   ellipse(g, SHADOW, x + 2, y, 3, 1);
   rect(g, '#c8372d', x - 1, y - 6, 4, 6);

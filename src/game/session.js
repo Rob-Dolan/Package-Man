@@ -15,6 +15,7 @@ import {
 import { parkVan, updateFoot, createDogs, updateDogs } from './foot.js';
 import { createTraffic, updateTraffic } from './traffic.js';
 import { createTutor, updateTutor } from './lessons.js';
+import { createGulls, updateGulls, gullSteals, gullBusy, applyDrifts } from './gulls.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -34,11 +35,13 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
     // (the tutorial level does this through its lessons).
     features: { throw: true, streak: true, park: true, timer: true, ...(route.features || {}) },
     tutor: createTutor(world),
+    run: { level: 0, banked: 0 },   // level number and points from earlier levels (set by the caller)
     mode: 'driving',         // driving | onFoot | finishing | finished
     van: createVan(),
     driver: null,            // set while the driver is out of the van
     dogs: createDogs(world, rand),
     traffic: createTraffic(world),
+    gulls: createGulls(world),
     packages: [], particles: [], popups: [], events: [],
     charge: { active: false, t: 0, delivery: null },
     throwCooldown: 0,
@@ -53,7 +56,10 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
   s.fx = makeFx(s);
   setCamera(s.cam, s.van.v);
   s.par = parSeconds(world, s.deliveries.filter((d) => d.fragile).length);
-  if (!world.lessons.length) notice(s, `${s.deliveries.length} PACKAGES TO DELIVER - WATCH FOR THE ARROW`, '#ffe36a');
+  if (!world.lessons.length) {
+    notice(s, route.intro || `DELIVER ALL ${s.deliveries.length} PACKAGES TO CLEAR THE LEVEL`, '#ffe36a');
+    s.notice.age = -2.5;                          // stays up a little longer than other notices
+  }
   return s;
 }
 
@@ -93,6 +99,7 @@ function makeFx(s) {
       const d = p.delivery;
       if (!d || d.status === 'done') return;
       const zone = zoneAt(d.house, p.u, p.v);
+      if (gullSteals(s, d, zone, p)) return;          // a seagull settles this one
       resolveDelivery(s, d, zone, { u: p.u, v: p.v, h: p.h + 6 });
       if (zone === 'porch') successSparkle(s, p.u, p.v, p.h, s.streak >= 3);
     },
@@ -139,6 +146,7 @@ function updateDriving(s, input, dt) {
     return;
   }
   updateVan(van, input, dt);
+  if (s.world.drifts.length) applyDrifts(s, dt);
   if (s.features.throw) updateThrowing(s, input, dt);
 
   s.puffTimer -= dt * (0.4 + van.speed / CONFIG.van.cruiseSpeed);
@@ -162,7 +170,7 @@ function updateFinishing(s, dt) {
   van.speed = Math.max(0, van.speed - CONFIG.van.brake * 0.5 * dt);
   van.v += van.speed * dt;
   const moving = s.packages.some((p) => p.state === 'flying' || p.state === 'sliding');
-  if (van.speed === 0 && !moving) {
+  if (van.speed === 0 && !moving && !gullBusy(s)) {
     closeOutDeliveries(s);
     s.mode = 'finished';
   }
@@ -178,6 +186,7 @@ export function updateSession(s, input, dt) {
   else if (s.mode === 'finishing') updateFinishing(s, dt);
   updateDogs(s, dt);
   updateTraffic(s, dt);
+  updateGulls(s, dt);
 
   updatePackages(s, dt, s.fx);
   setCamera(s.cam, s.van.v);

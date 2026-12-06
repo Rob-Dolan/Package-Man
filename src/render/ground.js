@@ -1,5 +1,6 @@
-// The ground layer: road, sidewalks, lawns, walkways, yards, the park across
-// the street and the woods behind the houses. It is drawn per pixel into
+// The ground layer: road, sidewalks, lawns, walkways, yards, and whatever the
+// route's theme puts across the street and behind the houses (a park and woods
+// in the suburbs, a beach and dunes in the beach town). It is drawn per pixel into
 // cached tiles the first time each part of the street scrolls into view.
 //
 // Low walls, hedges and fences are painted here too. A vertical face of height
@@ -7,7 +8,7 @@
 // the functions below find the face a ground pixel is hidden behind.
 
 import { CONFIG } from '../config.js';
-import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL } from '../game/world.js';
+import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL, shoreU } from '../game/world.js';
 import { hash2, vnoise, mod } from '../util.js';
 import { makeCanvas } from './pixel.js';
 
@@ -43,6 +44,21 @@ const C = Object.fromEntries(Object.entries({
   woodsShadow: '#1f4a2e', woodsGap: '#1d4429',
 }).map(([k, v]) => [k, pack(v)]));
 
+// Beach theme colours.
+const B = Object.fromEntries(Object.entries({
+  sand: '#ead8a2', sandLight: '#f4e8bd', sandDark: '#d6c187', shell: '#fff6e4',
+  wet: '#c8b07a', wetDark: '#b79d68',
+  foam: '#f6fcff', foamShade: '#cdeaf4', shallow: '#72d2d6', sea: '#3fa8c8', seaDark: '#3697bb',
+  seaDeep: '#2c86b2', seaHi: '#aeeaf0',
+  tuft: '#7dad4c', tuftDark: '#5c8c3a', tuftHi: '#a6cc68',
+  scrub: '#9bb45c', scrubDark: '#86a04c',
+  plank: '#c8a676', plankDark: '#b08e60', plankJoint: '#8f7048', plankHi: '#dcbf92',
+  wallFace: '#cdbf9e', wallJoint: '#a89a7a', wallCap: '#e6dcc0', wallCapHi: '#f3ecd6',
+  roadSand: '#cdb98a', roadSandDark: '#b8a476',
+}).map(([k, v]) => [k, pack(v)]));
+
+let TH = 'suburb';          // theme of the world being drawn
+
 const LAWNS = [
   packAll(['#4f9c3f', '#58a748', '#3c7f33', '#7dc45e']),
   packAll(['#7ea64c', '#88b054', '#638b3d', '#a8c870']),
@@ -52,6 +68,7 @@ const WALKS = {
   stone: packAll(['#bfb8a8', '#9f988a', '#d0cabc']),
   brick: packAll(['#b56a50', '#8c4c39', '#c88068']),
   slate: packAll(['#8f96a3', '#6f7684', '#a5acb8']),
+  plank: packAll(['#c8a676', '#94764e', '#dcbf92']),
 };
 const FLOWERS = packAll(['#e8493c', '#f4d03a', '#f08ab0', '#f6f2e6', '#9a6ad0']);
 const WOODS = [
@@ -78,6 +95,22 @@ function road(w, u, v, n) {
   if (ds >= 0 && ds < 6 && u >= 3 && u < L.roadRight - 3) return C.white;
   if (df >= 0 && df < 24) return (((u >> 3) + Math.floor(df / 8)) & 1) ? C.white : C.checkDark;
   if (u < 2 || u >= L.roadRight - 2) return C.gutter;
+  // sand drifts blown across a lane
+  for (const d of w.drifts) {
+    const dv = (v - d.v) / d.rv;
+    if (dv < -1.25 || dv > 1.25) continue;
+    const du = (u - d.u) / d.ru;
+    const q = du * du + dv * dv + (vnoise(u / 7 + d.v, v / 13) - 0.5) * 0.55;
+    if (q < 0.8) {
+      if (mod(v + (u >> 1), 9) < 2) return B.sandDark;
+      return n > 232 ? B.sandLight : B.sand;
+    }
+    if (q < 1.05 && n < 150) return n < 60 ? B.roadSandDark : B.roadSand;
+  }
+  if (TH === 'beach') {                 // sand dusting the edges of the road
+    const e = Math.min(u - 2, L.roadRight - 3 - u);
+    if (e < 7 && n < 76 - e * 10) return n < 20 ? B.roadSandDark : B.roadSand;
+  }
   if (u >= 47 && u < 49 && mod(v, 56) < 30) return n < 30 ? C.dashDim : C.dash;
   // occasional repair patches
   const ph = hash2((u >> 5) + 91, Math.floor(v / 96) * 7 + 13);
@@ -99,7 +132,46 @@ function sidewalk(v, n) {
   return C.walk;
 }
 
+// --- beach theme --------------------------------------------------------------
+function sand(u, v, n) {
+  if (n < 4) return B.shell;
+  const r = vnoise(u / 9 + 7.7, v / 50 + 3.1);        // long ripples running along the street
+  if (r > 0.68) return B.sandLight;
+  if (r < 0.3 || n < 22) return B.sandDark;
+  return B.sand;
+}
+
+function tufted(u, v, n, amount) {
+  if (vnoise(u / 12 + 2.2, v / 26 + 5.5) > 1 - amount && n < 110) {
+    return n < 30 ? B.tuftDark : n > 95 ? B.tuftHi : B.tuft;
+  }
+  return sand(u, v, n);
+}
+
+function beach(u, v, n) {
+  const d = u - shoreU(v);              // how far up the beach from the waterline
+  if (d < -9) {
+    const wave = hash2(u >> 2, v >> 3) < 24 && ((u + (v >> 1)) & 7) < 3 && (v & 6) === 0;
+    if (wave) return B.seaHi;
+    if (d < -34) return n < 40 ? B.seaDark : B.seaDeep;
+    return n < 30 ? B.seaDark : B.sea;
+  }
+  if (d < -3) return n < 40 ? B.sea : B.shallow;
+  if (d < 0) return n < 70 ? B.foamShade : B.foam;
+  if (d < 8) return n < 50 ? B.wetDark : B.wet;
+  return sand(u, v, n);
+}
+
+function beachYard(tone, u, v, n) {
+  if (tone === 2) {                     // scrubby lawn over sand
+    if (vnoise(u / 16 + 9.1, v / 30 + 1.3) < 0.3) return sand(u, v, n);
+    return n < 14 ? B.tuftDark : ((u - L.lawnU0) >> 3) & 1 ? B.scrub : B.scrubDark;
+  }
+  return tufted(u, v, n, tone === 1 ? 0.42 : 0.2);
+}
+
 function meadow(u, v, n) {
+  if (TH === 'beach') return tufted(u, v, n, 0.34);
   if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.72 && n < 34) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
   if (n < 12) return C.parkTuft;
   if (n > 247) return C.parkHi;
@@ -121,22 +193,28 @@ function park(u, v, n) {
 }
 
 function oppositeSide(u, v, n) {
+  const beachy = TH === 'beach', W = beachy ? B : C;
   if (u >= -CONFIG.world.curbWidth) return C.curbTop;
-  if (u >= -14) return u === -14 ? C.walkDark : sidewalk(v, n);
-  if (u >= -17) {                       // top of the low park wall
-    if (u === -17) return C.wallCapHi;
-    return mod(v - 10, 16) < 2 ? C.wallJoint : C.wallCap;
+  if (u >= -14) {
+    if (!beachy) return u === -14 ? C.walkDark : sidewalk(v, n);
+    if (u === -14 || mod(v, 10) < 1) return B.plankJoint;         // a boardwalk
+    return n < 26 ? B.plankDark : n > 236 ? B.plankHi : B.plank;
+  }
+  if (u >= -17) {                       // top of the low wall
+    if (u === -17) return W.wallCapHi;
+    return mod(v - 10, 16) < 2 ? W.wallJoint : W.wallCap;
   }
   if (u >= L.parkU) {                   // face of the wall
     const h = u - L.parkU, vv = v - 2 * h;
-    if (h === 4) return C.wallCap;
-    if (h === 2) return C.wallJoint;
-    return mod(vv + (h > 2 ? 8 : 0), 16) < 2 ? C.wallJoint : C.wallFace;
+    if (h === 4) return W.wallCap;
+    if (h === 2) return W.wallJoint;
+    return mod(vv + (h > 2 ? 8 : 0), 16) < 2 ? W.wallJoint : W.wallFace;
   }
-  return park(u, v, n);
+  return beachy ? beach(u, v, n) : park(u, v, n);
 }
 
-function lawn(tone, u, n) {
+function lawn(tone, u, v, n) {
+  if (TH === 'beach') return beachYard(tone, u, v, n);
   const pal = LAWNS[tone] || LAWNS[0];
   if (n < 10) return pal[2];
   if (n > 248) return pal[3];
@@ -193,10 +271,11 @@ function frontYard(hs, u, v, n) {
     if (fh < 96) return (n & 1) ? FLOWERS[(fh + hs.index) % 5] : C.leaf;
     return n < 60 ? C.mulchDark : C.mulch;
   }
-  return lawn(hs.def.lawn, u, n);
+  return lawn(hs.def.lawn, u, v, n);
 }
 
 function yardGrass(n) {
+  if (TH === 'beach') return n < 14 ? B.sandDark : n > 244 ? B.sandLight : B.sand;
   if (n < 12) return C.yardTuft;
   if (n > 247) return C.yardHi;
   return C.yard;
@@ -256,6 +335,13 @@ function beyondFence(u, v, n) {
     if (mod(vv, 6) === 0) return C.fenceGap;
     return n < 30 ? C.fenceDark : C.fence;
   }
+  if (TH === 'beach') {                 // dunes behind the houses
+    if (h < 12) return B.wetDark;
+    const rise = vnoise(u / 30 + 4.4, v / 64 + 8.8);
+    if (rise > 0.5 && vnoise(u / 10 + 1.7, v / 22 + 6.1) > 0.6 && n < 150) return n < 40 ? B.tuftDark : n > 120 ? B.tuftHi : B.tuft;
+    if (rise > 0.66) return B.sandLight;
+    return sand(u, v, n);
+  }
   if (h < 12) return C.woodsShadow;
   return woods(u, v);
 }
@@ -290,6 +376,7 @@ const tiles = new Map();
 let tileWorld = null;
 
 function makeTile(world, tx, ty) {
+  TH = world.theme;
   const { canvas, g } = makeCanvas(TILE, TILE);
   const img = g.createImageData(TILE, TILE);
   const buf = new Uint32Array(img.data.buffer);

@@ -96,6 +96,21 @@ export const CONFIG = {
     fragileCount: 3,       // fragile packages per route (never the first)
   },
 
+  // Levels. Every package must score points to clear a level and move on.
+  // Each territory lasts perTerritory levels: the first is its route file as
+  // written, and each one after it is that street made harder as set out here.
+  levels: {
+    perTerritory: 2,
+    harder: {
+      shrinkShare: 0.6,      // share of delivery porches (the biggest first) that drop one size
+      obstacleFactor: 1.5,   // times as many obstacles of every kind
+      minSpacing: 0.3,       // closest two obstacles in the same lane may sit, in house lots
+      extraDogs: 1,
+      extraGulls: 2,
+    },
+    bannerSeconds: 2.6,      // how long the level name shows at the start
+  },
+
   collision: {
     stallSeconds: 1.5,
     graceSeconds: 1.6,     // after a stall the van can pass through obstacles
@@ -130,6 +145,20 @@ export const CONFIG = {
     parkedU: 84,           // centre of cars parked at the curb
     trashCanU: 91,
     trashCanSize: 8,
+  },
+
+  // Beach town hazards.
+  beach: {
+    driftSpeed: 32,          // the van cannot go faster than this through a sand drift
+    driftDrag: 320,          // how quickly sand drags it down to that speed
+    driftParSeconds: 0.7,    // par allowance for each drift on the street
+    surferSpeed: 34,         // walking speed across the road
+    surferLead: 230,         // a surfer sets off when the van is this far short of the crossing
+    surferWidth: 8,
+    surferLength: 10,
+    gullScareRadius: 30,     // screen pixels: a driver on foot this close scares a seagull off for good
+    gullSwoopSpeed: 150,     // how fast a seagull closes on a package left in the open
+    gullFlySpeed: 110,
   },
 
   // Par time. A clean run at cruise speed should finish close to it:

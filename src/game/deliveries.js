@@ -20,7 +20,7 @@ export function createDeliveries(world, rand) {
     index, house,
     fragile: fragile.has(index),
     status: 'pending',      // pending | out (thrown, still moving) | done
-    result: null,           // porch | walkway | lawn | miss | broken | passed
+    result: null,           // porch | walkway | lawn | miss | broken | passed | stolen
     points: 0,
     doneAt: 0,
   }));
@@ -53,6 +53,7 @@ const porchGone = (s, house) => screenY(s.cam, house.porch.v1) > CONFIG.view.hei
 
 const LABEL = {
   porch: 'PORCH!', walkway: 'WALKWAY', lawn: 'LAWN', miss: 'MISSED', passed: 'MISSED', broken: 'BROKEN!',
+  stolen: 'STOLEN!',
 };
 
 // Settle a delivery. `at` is a world position for the score pop-up; pass
@@ -85,9 +86,7 @@ export function resolveDelivery(s, d, result, at, silent = false) {
 
   if (!s.features.streak) {
     // Streaks have not been introduced yet (tutorial level).
-    s.events.push(result === 'porch'
-      ? { type: 'porch', streak: 0, fragile: d.fragile }
-      : { type: result === 'broken' ? 'fragileBreak' : points > 0 ? 'partial' : 'miss' });
+    s.events.push(result === 'porch' ? { type: 'porch', streak: 0, fragile: d.fragile } : { type: soundFor(result, points) });
   } else if (result === 'porch') {
     s.streak++;
     s.score.bestStreak = Math.max(s.score.bestStreak, s.streak);
@@ -100,9 +99,13 @@ export function resolveDelivery(s, d, result, at, silent = false) {
   } else {
     if (s.streak >= 2) say('STREAK LOST', '#c9c2d8', { ...pos, h: (pos.h || 0) + 10 }, 0.25);
     s.streak = 0;
-    s.events.push({ type: result === 'broken' ? 'fragileBreak' : points > 0 ? 'partial' : 'miss' });
+    s.events.push({ type: soundFor(result, points) });
   }
 }
+
+const soundFor = (result, points) => (
+  result === 'broken' ? 'fragileBreak' : result === 'stolen' ? 'stolen' : points > 0 ? 'partial' : 'miss'
+);
 
 export function popup(s, text, color, pos, delay = 0) {
   s.popups.push({ text, color, u: pos.u, v: pos.v, h: pos.h || 0, age: -delay, life: 1.5 });

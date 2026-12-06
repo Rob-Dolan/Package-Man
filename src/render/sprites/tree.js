@@ -97,7 +97,50 @@ export function drawBush(g, x, y, variant) {
   }
 }
 
-const DRAW = { oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush };
+// A palm: banded trunk with a slight lean, and drooping fronds.
+export function drawPalm(g, x, y, variant) {
+  const lean = variant & 1 ? 1 : -1, tall = 24 + (variant >> 1) * 3;
+  ellipse(g, SHADOW, x + 9, y, 10, 3);
+  let tx = x;
+  for (let i = 0; i <= tall; i++) {
+    const t = i / tall;
+    tx = x + Math.round(lean * t * t * 5);
+    rect(g, i % 4 === 3 ? '#6f5030' : '#9a7648', tx - 1, y - 1 - i, 3, 1);
+    px(g, '#b8925c', tx - 1, y - 1 - i);
+  }
+  const cx = tx, cy = y - tall - 2;
+  const dark = '#2f7a3a', mid = '#46a04a', light = '#7cc85a';
+  const fronds = [-2.95, -2.3, -1.75, -1.2, -0.65, -0.1, 0.45, 3.5];
+  fronds.forEach((a, k) => {
+    const len = 12 + ((k + variant) % 3), droop = 8 + (k & 1) * 2;
+    let lx = cx, ly = cy;
+    for (let s = 1; s <= 10; s++) {
+      const t = s / 10;
+      const fx = cx + Math.cos(a) * len * t, fy = cy + Math.sin(a) * len * t * 0.8 + droop * t * t;
+      line(g, k % 2 ? dark : mid, lx, ly + 1, fx, fy + 1);
+      line(g, k % 2 ? mid : light, lx, ly, fx, fy);
+      if (s > 2 && s % 2 === 0) { px(g, dark, fx, fy + 2); px(g, dark, fx - Math.sign(Math.cos(a)), fy + 3); }
+      lx = fx; ly = fy;
+    }
+  });
+  disc(g, '#5a3d28', cx - 1, cy + 2, 1);
+  disc(g, '#6f4a2c', cx + 2, cy + 1, 1);
+  px(g, light, cx, cy - 1);
+}
+
+// A clump of dune grass.
+export function drawGrass(g, x, y, variant) {
+  const cols = ['#5c8c3a', '#7dad4c', '#a6cc68', '#c9c878'];
+  ellipse(g, SHADOW, x + 2, y, 5, 1);
+  const rand = rng(51 + variant * 7);
+  for (let i = 0; i < 9; i++) {
+    const bx = x - 4 + i, tip = (i - 4) * 0.9 + (rand() - 0.5) * 2, h = 5 + rand() * 5;
+    line(g, cols[(i + variant) % 4], bx, y, bx + tip, y - h);
+  }
+  px(g, '#e8dca0', x - 2, y - 9 - (variant & 1));
+}
+
+const DRAW = { oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush, palm: drawPalm, grass: drawGrass };
 const AX = 26, AY = 56;
 
 // Cached sprite for a tree kind and variant: { canvas, ax, ay }.

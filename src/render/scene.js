@@ -10,7 +10,9 @@ import { makeCanvas, rect, line } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { drawHouse, houseMetrics } from './sprites/house.js';
 import { getTree } from './sprites/tree.js';
-import { drawMailbox, drawLamp, drawBench, drawHydrant } from './sprites/props.js';
+import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel, drawBoard } from './sprites/props.js';
+import { drawSurfer } from './sprites/surfer.js';
+import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawVan } from './sprites/van.js';
 import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
 import { drawCar, drawTrashCan } from './sprites/car.js';
@@ -57,6 +59,9 @@ function drawDecorItem(g, s, d) {
     case 'lamp': drawLamp(g, x, y, d.u < 0 ? 1 : -1); break;
     case 'bench': drawBench(g, x, y); break;
     case 'hydrant': drawHydrant(g, x, y); break;
+    case 'umbrella': drawUmbrella(g, x, y, d.variant); break;
+    case 'towel': drawTowel(g, x, y, d.variant); break;
+    case 'board': drawBoard(g, x, y, d.variant); break;
   }
 }
 
@@ -88,6 +93,10 @@ function drawObstacleItem(g, s, o) {
     drawTrashCan(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.hit);
     return;
   }
+  if (o.kind === 'surfer') {
+    drawSurfer(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.dir, o.step, o.variant);
+    return;
+  }
   // near-left corner: half a width left and 10 rows toward the viewer
   const x = screenX(cam, o.u - o.w / 2, o.v) + 10, y = screenY(cam, o.v) + 10;
   if (y < -30 || y > VH + 60) return;
@@ -104,6 +113,15 @@ function drawDogItem(g, s, dog) {
   const x = screenX(cam, dog.u, dog.v), y = screenY(cam, dog.v);
   if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) return;
   drawDog(g, x, y, dog, s.time);
+}
+
+function drawGullItem(g, s, gull) {
+  const x = screenX(cam, gull.u, gull.v), y = screenY(cam, gull.v, gull.h);
+  if (x < -20 || x > VW + 20 || y < -20 || y > VH + 30) return;
+  if (gull.state === 'perch') { drawGullPerched(g, x + 1, y, gull.facing, s.time + gull.v); return; }
+  rect(g, 'rgba(12,14,26,0.25)', x - 3, screenY(cam, gull.v) - 1, 6, 2);
+  if (gull.cargo) drawPackageResting(g, x, y + 9, gull.cargo.fragile);
+  drawGullFlying(g, x, y, gull.facing, s.time);
 }
 
 // --- overlays ---------------------------------------------------------------
@@ -209,6 +227,9 @@ export function drawScene(g, s) {
     if (o.v > vBot && o.v < vTop) items.push({ key: depth(o.u, o.v), draw: drawObstacleItem, ref: o });
   }
   for (const dog of s.dogs) items.push({ key: depth(dog.u, dog.v), draw: drawDogItem, ref: dog });
+  for (const gull of s.gulls) {
+    if (gull.state !== 'gone') items.push({ key: depth(gull.u, gull.v) - 2, draw: drawGullItem, ref: gull });
+  }
   if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
 
   items.sort((a, b) => b.key - a.key);

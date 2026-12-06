@@ -171,6 +171,17 @@ export function createAudio() {
       [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, k) => tone(f, 0.22, { vol: 0.13, delay: k * 0.1 }));
       tone(1046.5, 0.6, { type: 'triangle', vol: 0.14, delay: 0.5 });
     },
+    gull() {                                       // a seagull's cry
+      for (const [d, f] of [[0, 1500], [0.14, 1700], [0.28, 1300]]) {
+        tone(f, 0.12, { type: 'sawtooth', slideTo: f * 0.62, vol: 0.09, delay: d });
+      }
+    },
+    stolen() {
+      SFX.gull();
+      tone(330, 0.14, { type: 'triangle', vol: 0.16, delay: 0.3 });
+      tone(220, 0.22, { type: 'triangle', vol: 0.16, delay: 0.42 });
+    },
+    sand() { noise(0.35, { filter: 'bandpass', freq: 2600, slideTo: 900, vol: 0.12, q: 0.7 }); },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },

@@ -6,6 +6,7 @@ import { rect } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { totalScore, currentDelivery, porchOnScreen } from '../game/deliveries.js';
 import { drawPackageIcon, drawFlameIcon, drawFragileBadge } from './sprites/marker.js';
+import { gullWatching } from '../game/gulls.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 export const HUD_HEIGHT = 19;
@@ -34,7 +35,7 @@ export function drawHud(g, s, opts = {}) {
   const F = s.features;
   const d = currentDelivery(s);
   if (F.throw) {
-    field(g, 6, 'SCORE', formatScore(totalScore(s.score)));
+    field(g, 6, 'SCORE', formatScore(s.run.banked + totalScore(s.score)));
     const total = s.deliveries.length;
     field(g, 106, 'PACKAGES', `${String(s.score.delivered).padStart(2, '0')}/${total}`);
 
@@ -43,10 +44,10 @@ export function drawHud(g, s, opts = {}) {
       drawPackageIcon(g, 236, 9, d.fragile);
       if (d.fragile) drawFragileBadge(g, 248, 8, Math.floor(s.time * 3) % 2 === 0);
       else drawText(g, 'REGULAR', 248, 9, VALUE);
-      drawText(g, `STOP ${d.index + 1}`, 300, 2, LABEL, { font: 'small' });
     } else {
       drawText(g, 'ALL OUT', 236, 9, LABEL);
     }
+    if (s.run.level) drawText(g, `LEVEL ${s.run.level}`, 300, 2, '#ffe36a', { font: 'small' });
   } else {
     field(g, 6, 'TUTORIAL', s.route.name, '#ffe36a');
   }
@@ -92,6 +93,9 @@ export function drawHud(g, s, opts = {}) {
   } else if (s.mode === 'driving' && d && d.fragile && porchOnScreen(s, d.house)) {
     hint = 'FRAGILE! PRESS P TO PARK AND CARRY IT';
     hintColor = '#ff9a8a';
+  } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && gullWatching(s, d.house)) {
+    hint = 'SEAGULL! ONLY THE PORCH IS SAFE HERE';
+    hintColor = '#bfe8ff';
   }
   if (hint) {
     const w = textWidth(hint, { font: 'small' });

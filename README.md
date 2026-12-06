@@ -1,8 +1,9 @@
 # Package Man
 
-A browser arcade game. Drive a brown delivery van up a suburban street and get
-15 packages onto 15 porches: toss them from the van, or park and carry them to
-the door.
+A browser arcade game. Drive a brown delivery van up a street and get 15
+packages onto 15 porches: toss them from the van, or park and carry them to the
+door. Deliver all 15 to move on to the next, harder level, through a series of
+territories that each bring their own hazards.
 
 Plain HTML5 Canvas and JavaScript modules. No engine, no dependencies, no build
 step. All art is drawn in code and all sound is synthesized with Web Audio, so
@@ -33,10 +34,30 @@ The title screen offers two choices (Up/Down to choose, Enter to start):
   fragile packages, dogs and the clock. Just before each one appears, the game
   pauses on a card that explains it and waits until you press Enter.
   Once a feature is on it stays on, so the last stretch is the full game. The
-  tutorial score is not saved; its scorecard leads into the regular route.
-- **Skip Tutorial -- I'm No Rookie** starts the regular route straight away.
+  tutorial score is not saved; its scorecard leads into level 1.
+- **Skip Tutorial -- I'm No Rookie** starts level 1 straight away.
 
 The tutorial is highlighted by default until a route has been finished once.
+
+## Levels and territories
+
+- A level is cleared when all 15 packages score points (porch, walkway or
+  nearby lawn). A package that misses, is driven past, breaks or is stolen
+  means the level is not cleared.
+- Clearing a level adds its points to your run total and starts the next
+  level. Otherwise you play the same level again; that attempt's points are not
+  added, and what you banked on earlier levels is kept. The high score is the
+  best run total.
+- Each territory lasts two levels. The second is a new street made from the
+  same houses, with smaller delivery porches and about half as many obstacles
+  again.
+
+| Levels | Territory | What is new |
+| --- | --- | --- |
+| 1-2 | Maple Heights | The base game. |
+| 3-4 | Beach Town | Sand drifts across a lane slow the van to a crawl. Surfers carry their boards across the road. A seagull on the mailbox carries off a package left on that house's lawn or walkway: the porch is safe, and walking up on foot scares the gull away. |
+
+More territories are planned; for now the run ends after level 4.
 
 ## Controls
 
@@ -95,13 +116,25 @@ with these:
   `deep`, `wide`, `standard`, `narrow`, `stoop`). Bigger is easier. Which house
   gets which type is set in the route files with `porch: { type: '...' }`.
 
-## Adding a route
+Level progression is under `levels` in the same file: how many levels each
+territory lasts (`perTerritory`) and how much harder each one after the first
+is (`harder`: the share of porches that shrink, the obstacle multiplier, extra
+dogs and seagulls). The beach hazards are under `beach`.
 
-Routes are data. Copy `src/routes/maple-heights.js`, change the house list,
-`deliver` flags and obstacles (the fields are documented at the top of that
-file), and add it to the list in `src/routes/index.js`. The game currently
-plays the first route in that list. Par is worked out from the route length;
-set `par.overrideSeconds[routeId]` in the config to fix it by hand.
+## Adding a territory
+
+Territories are data. Each one is a route file in `src/routes/`, listed in play
+order in `src/routes/index.js`. To add one, copy `maple-heights.js` (the fields
+are documented at the top of it; `beach-town.js` documents the beach extras),
+change the house list, `deliver` flags and obstacles, and add it to the end of
+that list. Its first level is the file exactly as written, and the harder
+levels after it are generated from it by `src/game/levels.js`. Par is worked
+out from the route length; set `par.overrideSeconds[routeId]` in the config to
+fix it by hand.
+
+A `theme` field restyles the street (`'beach'` so far). A new look needs a
+theme added in `src/game/world.js` (what grows where) and
+`src/render/ground.js` (the ground colours).
 
 The tutorial level is also just a route, `src/routes/rookie-row.js`, with three
 extra fields: `features` (what starts switched off), `lessons` (the cards:
@@ -117,9 +150,11 @@ serve.mjs             optional static server (Node, no dependencies)
 src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
-src/routes/           route data (maple-heights: the regular route, rookie-row: the tutorial)
+src/routes/           route data: one file per territory (maple-heights, beach-town)
+                      and rookie-row, the tutorial
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
-                      lessons (tutorial cards)
+                      levels (progression and harder streets), lessons (tutorial
+                      cards), gulls (seagulls and sand drifts)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music
