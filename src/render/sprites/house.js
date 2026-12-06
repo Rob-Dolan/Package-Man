@@ -21,7 +21,82 @@ export function houseMetrics(h) {
   return { w: left + h.depth + 8, h: top + 6, ox: left, oy: top };
 }
 
+// What is left of a house that has been demolished: a scorched footprint, a
+// heap of its own walls and roof, one jagged corner still standing, and the
+// porch it used to have.
+function drawRubble(g, ox, oy, h) {
+  const P = makeP(ox, oy);
+  const d = h.def, D = h.depth, Ln = h.bodyLen, PD = h.porch.depth, ph = h.porch.height;
+  const rand = rng(4100 + h.index * 31);
+  const lv = (v) => v - h.bv0;
+  quad(g, '#3a3632', P(0, 0, 0), P(D, 0, 0), P(D, Ln, 0), P(0, Ln, 0));          // scorched ground
+  quad(g, '#2a2724', P(6, 6, 0), P(D - 6, 6, 0), P(D - 6, Ln - 6, 0), P(6, Ln - 6, 0));
+  // the porch survives, a little the worse for wear
+  const p0 = lv(h.porch.v0), p1 = lv(h.porch.v1);
+  box(g, P, -PD, p0, 0, PD, p1 - p0, ph, shade(h.porch.deck, 0.8), shade(h.porch.deck, 0.5), shade(h.porch.deck, 0.62));
+  // a corner of the back wall still standing, with a ragged top
+  for (let dv = Ln - 26; dv < Ln; dv += 4) {
+    const top = 8 + Math.floor(rand() * 16);
+    quad(g, shade(d.wall, 0.7), P(D - 3, dv, 0), P(D - 3, dv + 4, 0), P(D - 3, dv + 4, top), P(D - 3, dv, top));
+  }
+  for (let du = D - 22; du < D; du += 4) {
+    const top = 6 + Math.floor(rand() * 14);
+    quad(g, shade(d.wall, 0.55), P(du, Ln - 2, 0), P(du + 4, Ln - 2, 0), P(du + 4, Ln - 2, top), P(du, Ln - 2, top));
+  }
+  // heaps of wall, roof and timber
+  const colors = [d.wall, shade(d.wall, 0.75), h.roof.color, shade(h.roof.color, 0.7), d.trim, '#5a4636', '#6a6870'];
+  for (let i = 0; i < 34; i++) {
+    const du = 4 + rand() * (D - 14), dv = 4 + rand() * (Ln - 14);
+    const w = 4 + rand() * 9, len = 4 + rand() * 10, ht = 1 + rand() * 6;
+    const col = colors[(rand() * colors.length) | 0];
+    box(g, P, du, dv, 0, w, len, ht, shade(col, 1.12), shade(col, 0.62), shade(col, 0.78));
+  }
+  // a slab of roof lying across the heap
+  const rc = h.roof.color;
+  quad(g, shade(rc, 0.9), P(10, 14, 3), P(D * 0.55, 10, 9), P(D * 0.6, Ln * 0.5, 7), P(14, Ln * 0.55, 2));
+  seg(g, shade(rc, 0.6), P(10, 14, 3), P(14, Ln * 0.55, 2));
+  // scorch marks and embers
+  for (let i = 0; i < 26; i++) {
+    const q = P(4 + rand() * (D - 8), 4 + rand() * (Ln - 8), rand() * 4);
+    px(g, i % 5 === 0 ? '#ff8a3a' : '#1c1a1e', q[0], q[1]);
+  }
+}
+
+// A blast hole at a point on the house: a charred pit with a ragged glowing
+// rim, broken timbers showing in the bigger ones, and soot around it.
+function drawCrater(g, P, hit, index) {
+  const [x, y] = P(hit.du, hit.dv, hit.h);
+  const r = CONFIG.demolition.crater[hit.tier];
+  const rand = rng(7700 + index * 13 + Math.round(hit.dv));
+  // soot scorched across the surface around the hole
+  for (let i = 0; i < r * 5; i++) {
+    const a = rand() * 6.283, d = r * (0.9 + rand() * 0.9);
+    px(g, rand() < 0.5 ? '#2f2a2a' : '#3f3838', x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8);
+  }
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      const dist = Math.hypot(dx, dy * 1.25) + (rand() - 0.5) * (2 + r * 0.22);
+      if (dist > r) continue;
+      const rim = dist > r - 1.6, scorched = dist > r - 2.4 - r * 0.22;
+      px(g, rim ? (rand() < 0.35 ? '#ff8a3a' : '#5a4636') : scorched ? '#2f2a2a' : dist > r * 0.45 ? '#1c1a1e' : '#100e12', x + dx, y + dy);
+    }
+  }
+  // snapped rafters across the larger holes
+  if (r >= 11) {
+    for (let i = 0; i < Math.round(r / 5); i++) {
+      const off = (i - (Math.round(r / 5) - 1) / 2) * 5, len = r * (0.5 + rand() * 0.35);
+      const x0 = x - len + rand() * 3, y0 = y + off - len * 0.35;
+      for (let k = 0; k < len * 1.5; k++) {
+        if (k > len * 0.6 && k < len * 0.6 + 3) continue;                 // the break in it
+        px(g, k % 4 === 0 ? '#3a2a1e' : '#6a4a32', x0 + k, y0 + k * 0.45);
+      }
+    }
+    for (let i = 0; i < r; i++) px(g, rand() < 0.5 ? '#ff8a3a' : '#ffd23a', x + (rand() - 0.5) * r * 1.3, y + (rand() - 0.5) * r);   // embers
+  }
+}
+
 export function drawHouse(g, ox, oy, h) {
+  if (h.demolished) { drawRubble(g, ox, oy, h); return; }
   const P = makeP(ox, oy);
   const d = h.def;
   const D = h.depth, Ln = h.bodyLen, H = h.wallH, R = h.roof.rise, type = h.roof.type;
@@ -289,5 +364,15 @@ export function drawHouse(g, ox, oy, h) {
     quad(g, GLASS_HI, P(12, 18, T), P(20, 18, T), P(20, 30, T), P(12, 30, T));
     box(g, P, Math.round(D * 0.55), Math.round(Ln * 0.58), T - 1, 13, 16, 6, '#cfd2d8', '#b1b5bd', '#8f939c');
     { const q = P(D * 0.55 + 6, Ln * 0.58 + 8, T + 5); rect(g, '#6c7078', q[0] - 2, q[1] - 2, 4, 3); }
+  }
+
+  // ---- blast damage (grenade bonus level) ----------------------------------
+  // (Drawn only over the house itself, so a hole near an edge never spills
+  // into the air beside it.)
+  if (h.hits) {
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    h.hits.forEach((hit, i) => drawCrater(g, P, hit, i));
+    g.restore();
   }
 }

@@ -8,6 +8,7 @@ import { totalScore, currentDelivery, porchOnScreen } from '../game/deliveries.j
 import { drawPackageIcon, drawFlameIcon, drawFragileBadge } from './sprites/marker.js';
 import { gullWatching } from '../game/gulls.js';
 import { hasSnowbank } from '../game/snow.js';
+import { streetDamage } from '../game/demolition.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 export const HUD_HEIGHT = 19;
@@ -37,7 +38,12 @@ export function drawHud(g, s, opts = {}) {
   const d = currentDelivery(s);
   if (F.throw) {
     field(g, 6, 'SCORE', formatScore(s.run.banked + totalScore(s.score)));
-    if (s.bonus) {
+    if (s.bonus && s.bonus.kind === 'grenades') {
+      // Grenade bonus level: grenades left, and how much of the street is wrecked.
+      field(g, 106, 'GRENADES', String(s.bonus.left).padStart(2, '0'), s.bonus.left ? VALUE : LABEL);
+      field(g, 236, 'DAMAGE', `${Math.round(streetDamage(s))}%`, '#ff8a3a');
+      drawText(g, 'BONUS', 300, 2, '#ffe36a', { font: 'small' });
+    } else if (s.bonus) {
       // Bonus level: packages left to throw, and windows broken so far.
       field(g, 106, 'PACKAGES', String(s.bonus.left).padStart(2, '0'), s.bonus.left ? VALUE : LABEL);
       field(g, 236, 'WINDOWS', String(s.score.windows).padStart(2, '0'), '#ffe36a');
@@ -88,6 +94,19 @@ export function drawHud(g, s, opts = {}) {
       rect(g, 'rgba(255,255,255,0.35)', x, y, fill, 1);
     }
     for (const k of [0.25, 0.5, 0.75]) rect(g, DARK, x + Math.round(w * k), y + 3, 1, 2);
+
+    // tilt of the throw (grenade bonus level): a needle swinging from flat to steep
+    if (s.bonus && s.bonus.kind === 'grenades') {
+      const tx = x + w + 8, ty = y - 9;
+      rect(g, DARK, tx - 2, ty, 34, 18);
+      drawText(g, 'TILT', tx, ty + 2, LABEL, { font: 'small' });
+      const X = CONFIG.demolition;
+      const angle = (X.minAngle + (X.maxAngle - X.minAngle) * s.bonus.aim) * Math.PI / 180;
+      const bx = tx + 2, by = y + 6;
+      rect(g, '#34303f', bx, by, 16, 1);
+      for (let k = 1; k <= 13; k++) rect(g, '#ffe36a', bx + Math.round(Math.cos(angle) * k), by - Math.round(Math.sin(angle) * k), 1, 1);
+      drawText(g, '^_', tx + 21, ty + 9, '#5f5a74', { font: 'big' });
+    }
   }
 
   // hint line and notices
@@ -109,7 +128,8 @@ export function drawHud(g, s, opts = {}) {
     hintColor = '#d8ecff';
   }
   if (!hint && s.bonus && s.mode === 'driving') {
-    hint = s.bonus.left ? 'SMASH THE WINDOWS - KEEP OFF THE PORCHES - KEEP MOVING' : 'NO PACKAGES LEFT - HEAD FOR THE FINISH';
+    if (s.bonus.kind === 'grenades') hint = s.bonus.left ? 'HOLD SPACE: POWER - UP / DOWN WHILE HOLDING: TILT' : 'NO GRENADES LEFT - HEAD FOR THE FINISH';
+    else hint = s.bonus.left ? 'SMASH THE WINDOWS - KEEP OFF THE PORCHES - KEEP MOVING' : 'NO PACKAGES LEFT - HEAD FOR THE FINISH';
     hintColor = '#ffe36a';
   }
   if (hint) {

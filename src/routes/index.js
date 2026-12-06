@@ -6,14 +6,15 @@ import beachTown from './beach-town.js';
 import christmasVillage from './christmas-village.js';
 import rookieRow from './rookie-row.js';
 import angryFantasy from './angry-fantasy.js';
+import angryFantasy2 from './angry-fantasy-2.js';
 
 export const TERRITORIES = [mapleHeights, beachTown, christmasVillage];
 
 // Bonus levels, played between levels by a player who clears a level with a
 // high enough score. The first bonus slot (after level 1) uses the first entry,
-// the second slot the second, and so on; once the list runs out the last entry
-// is used for every remaining slot.
-export const BONUSES = [angryFantasy];
+// the second slot the second, and so on, going round the list again when it
+// runs out (so with two entries they alternate).
+export const BONUSES = [angryFantasy, angryFantasy2];
 
 // The optional tutorial level offered on the title screen.
 export const TUTORIAL = rookieRow;

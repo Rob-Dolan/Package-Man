@@ -22,6 +22,11 @@ npm install               # once, to fetch Vite
 npm run dev               # http://localhost:5174
 ```
 
+To jump straight to a level or bonus level while trying things out, add
+`?level=3` (start on level 3) or `?bonus=2` (start on the bonus level that
+follows level 2) to the address, for example `http://localhost:5174/?bonus=2`.
+A run started this way never saves a high score.
+
 Or with any static file server, no install needed. From this folder, use
 whichever you have:
 
@@ -77,7 +82,7 @@ Clear a level with all 15 packages delivered and at least 2500 points on that
 level, and a bonus level is played before the next level. Its score is added to
 your run total, and the next level follows whatever you score.
 
-**Angry Fantasy Bonus** (every bonus slot for now): a 15-house street built
+**Angry Fantasy Bonus**: a 15-house street built
 from the houses of the territory you just cleared, with three windows on every
 house, and 30 packages to throw whenever you like. It opens on a card that
 explains the rules and waits for Enter or Space.
@@ -93,6 +98,22 @@ explains the rules and waits for Enter or Space.
 - Break a second window at the same house and the resident is too furious to
   chase: hair on fire, face bright red, they just stand and yell.
 - There is no traffic, no dogs and no clock.
+
+**Angry Fantasy Bonus 2**: the same kind of street, 30 grenades, and nothing
+chasing you. The two bonus levels alternate: windows after levels 1, 3 and 5,
+grenades after levels 2 and 4.
+
+- Hold Space for power, as with packages. While it is held, Up and Down tilt the
+  throw higher or flatter; the van holds its cruising speed throughout. A
+  bright arc shows the path and where the grenade will land.
+- A hit scores by where it lands: the top centre of the roof 150, from door-top
+  height up to the top of the roof 75, the lower front wall or the back of the
+  roof 40.
+- Hits add damage to a house (60, 40 and 25 percent). At 100 percent it is
+  demolished for a 300 bonus; hitting the rubble after that scores nothing.
+- Consecutive house hits build a streak worth 10 x (streak - 1), up to 100 each.
+  A miss ends it.
+- At the finish there is 1 point for every percent of damage along the street.
 
 ## Controls
 
@@ -161,7 +182,9 @@ is (`harder`: the share of porches that shrink, the obstacle multiplier, extra
 dogs, seagulls and snowbanks). The beach hazards are under `beach` and the
 Christmas village's under `christmas`. Bonus levels are under `bonus`: the
 score needed to unlock one, the points per window, the porch and caught
-penalties, and how fast the residents run.
+penalties, and how fast the residents run. The grenade bonus level is under
+`demolition`: the throw's speed and tilt range, the points and damage for each
+kind of hit, and its streak, demolition and total-damage bonuses.
 
 ## Adding a territory
 
@@ -194,12 +217,13 @@ src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
-                      christmas-village), rookie-row (the tutorial) and
-                      angry-fantasy (the bonus level)
+                      christmas-village), rookie-row (the tutorial), angry-fantasy
+                      and angry-fantasy-2 (the bonus levels)
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
                       cards), gulls (seagulls), patches (sand drifts and ice),
-                      snow (snowbanks), bonus (bonus levels and angry residents)
+                      snow (snowbanks), bonus (bonus levels and angry residents),
+                      demolition (the grenade bonus level)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music

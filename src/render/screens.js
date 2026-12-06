@@ -6,6 +6,7 @@ import { rect, cached, pixmap } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { formatScore, formatTime } from './hud.js';
 import { totalScore } from '../game/deliveries.js';
+import { streetDamage } from '../game/demolition.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 const DARK = '#15131d', EDGE = '#3a3650', DIM = '#8f8aa6', TEXT = '#f4f0e6', GOLD = '#ffe36a';
@@ -196,7 +197,13 @@ export function drawScorecard(g, s, t, info) {
   if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
-  if (info.mode === 'bonus') {
+  if (info.mode === 'bonus' && s.bonus.kind === 'grenades') {
+    const B = s.bonus;
+    row(0, 'HOUSE HITS', `${B.hits} OF ${B.def.packages} GRENADES`, String(B.hitPoints), TEXT, '#ffe36a');
+    row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
+    row(2, 'DEMOLISHED', `${B.demolished} HOUSE${B.demolished === 1 ? '' : 'S'}`, `+${B.demolishedPoints}`, '#ff8a3a');
+    row(3, 'TOTAL DAMAGE', `${Math.round(streetDamage(s))}% OF THE STREET`, `+${B.damagePoints}`, '#8ff0a0');
+  } else if (info.mode === 'bonus') {
     const B = s.bonus, X = CONFIG.bonus;
     const porchCost = B.porches * X.porchPenalty, caughtCost = B.caught * X.caughtPenalty;
     row(0, 'WINDOWS', `${sc.windows} BROKEN`, String(sc.delivery), TEXT, '#ffe36a');

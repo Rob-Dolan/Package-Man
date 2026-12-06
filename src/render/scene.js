@@ -6,7 +6,7 @@ import { clamp } from '../util.js';
 import { LAYOUT as L, screenX, screenY, groundHeight } from '../game/world.js';
 import { currentDelivery } from '../game/deliveries.js';
 import { drawGround } from './ground.js';
-import { makeCanvas, rect, line } from './pixel.js';
+import { makeCanvas, rect, line, disc } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { drawHouse, houseMetrics } from './sprites/house.js';
 import { getTree } from './sprites/tree.js';
@@ -15,6 +15,8 @@ import { drawSurfer } from './sprites/surfer.js';
 import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawCarolers } from './sprites/carolers.js';
 import { drawResident } from './sprites/resident.js';
+import { drawGrenade, drawFire } from './sprites/grenade.js';
+import { previewArc } from '../game/demolition.js';
 import { drawVan } from './sprites/van.js';
 import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
 import { drawCar, drawTrashCan } from './sprites/car.js';
@@ -125,6 +127,87 @@ function drawResidentItem(g, s, r) {
   const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v, groundHeight(s.world, r.u, r.v));
   if (x < -20 || x > VW + 20 || y < -10 || y > VH + 30) return;
   drawResident(g, x, y, r, s.time);
+}
+
+function drawGrenadeItem(g, s, gr) {
+  drawGrenade(g, screenX(cam, gr.u, gr.v), screenY(cam, gr.v, gr.h), screenY(cam, gr.v), gr.spin);
+}
+
+// Fires where grenades have hit houses that are still standing.
+function drawFires(g, s) {
+  for (const house of s.world.houses) {
+    if (!house.hits || house.demolished) continue;
+    const y0 = screenY(cam, house.bv0);
+    if (y0 < -80 || y0 > VH + 140) continue;
+    house.hits.forEach((hit, i) => {
+      drawFire(g, screenX(cam, L.frontU + hit.du, house.bv0 + hit.dv), screenY(cam, house.bv0 + hit.dv, hit.h) - 2, s.time, i * 7 + house.index);
+    });
+  }
+}
+
+// The path the next grenade would take. While the throw is charging it is a
+// chain of bright outlined beads ending in a ringed cross where it will land;
+// otherwise a faint trace of a half-power throw at the current tilt.
+function drawAimArc(g, s) {
+  const B = s.bonus;
+  if (s.mode !== 'driving' || B.left <= 0 || s.van.stall > 0) return;
+  const charging = s.charge.active;
+  const points = previewArc(s, charging ? s.charge.t : 0.5);
+  const end = points[points.length - 1];
+  const ex = screenX(cam, end.u, end.v), ey = screenY(cam, end.v, end.h);
+  if (!charging) {
+    g.fillStyle = 'rgba(255,246,192,0.4)';
+    points.forEach((p, i) => { if (i % 2 === 0) g.fillRect(screenX(cam, p.u, p.v), screenY(cam, p.v, p.h), 1, 1); });
+    for (let k = -2; k <= 2; k++) { g.fillRect(ex + k, ey + k, 1, 1); g.fillRect(ex + k, ey - k, 1, 1); }
+    return;
+  }
+  const beads = points.slice(0, -1).map((p) => [screenX(cam, p.u, p.v), screenY(cam, p.v, p.h)]);
+  g.fillStyle = '#15131d';
+  for (const [x, y] of beads) g.fillRect(x - 1, y - 1, 4, 4);
+  beads.forEach(([x, y], i) => {
+    g.fillStyle = (i + Math.floor(s.time * 10)) % 3 === 0 ? '#ffe36a' : '#ffffff';       // a ripple runs along it
+    g.fillRect(x, y, 2, 2);
+  });
+  // where it will land: a pulsing ring with a cross through it
+  const r = 5 + (Math.floor(s.time * 6) & 1);
+  for (const [color, grow] of [['#15131d', 1], ['#ffe36a', 0]]) {
+    g.fillStyle = color;
+    for (let a = 0; a < 6.283; a += 0.18) {
+      g.fillRect(Math.round(ex + Math.cos(a) * (r + grow)) - grow, Math.round(ey + Math.sin(a) * (r + grow)) - grow, 1 + grow * 2, 1 + grow * 2);
+    }
+  }
+  g.fillStyle = '#15131d';
+  g.fillRect(ex - 4, ey - 1, 9, 3);
+  g.fillRect(ex - 1, ey - 4, 3, 9);
+  g.fillStyle = '#ffffff';
+  g.fillRect(ex - 3, ey, 7, 1);
+  g.fillRect(ex, ey - 3, 1, 7);
+}
+
+// Fireballs: each swells quickly from white through yellow to orange, then
+// thins to a ring of smoke.
+function drawBlasts(g, s) {
+  for (const b of s.bonus.blasts) {
+    const t = b.age / b.life;
+    const r = Math.max(1, Math.round(b.radius * (1 - Math.pow(1 - t, 3))));
+    const x = screenX(cam, b.u, b.v), y = screenY(cam, b.v, b.h);
+    if (t < 0.6) {
+      disc(g, t < 0.3 ? '#ff8a2a' : '#e2552a', x, y, r);
+      if (r > 2) disc(g, t < 0.3 ? '#ffd23a' : '#ff9a2e', x, y, Math.round(r * 0.74));
+      if (r > 4 && t < 0.45) disc(g, t < 0.2 ? '#ffffff' : '#fff0a0', x, y, Math.round(r * 0.46));
+    } else {
+      const fade = t > 0.82;
+      g.fillStyle = t < 0.75 ? '#ff8a2a' : '#8a8890';
+      for (let a = 0, k = 0; a < 6.283; a += 1 / r, k++) {
+        if (fade && k % 2) continue;
+        g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 2, 2);
+      }
+    }
+  }
+  if (s.bonus.flash > 0) {
+    g.fillStyle = `rgba(255,246,214,${(s.bonus.flash * 0.6).toFixed(3)})`;
+    g.fillRect(0, 0, VW, VH);
+  }
 }
 
 function drawGullItem(g, s, gull) {
@@ -254,12 +337,20 @@ export function drawScene(g, s) {
   for (const gull of s.gulls) {
     if (gull.state !== 'gone') items.push({ key: depth(gull.u, gull.v) - 2, draw: drawGullItem, ref: gull });
   }
-  if (s.bonus) for (const r of s.bonus.residents) items.push({ key: depth(r.u, r.v) - 1, draw: drawResidentItem, ref: r });
+  if (s.bonus && s.bonus.kind === 'windows') {
+    for (const r of s.bonus.residents) items.push({ key: depth(r.u, r.v) - 1, draw: drawResidentItem, ref: r });
+  }
   if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
 
   items.sort((a, b) => b.key - a.key);
   for (const it of items) it.draw(g, s, it.ref);
 
+  if (s.bonus && s.bonus.kind === 'grenades') {
+    drawFires(g, s);
+    drawAimArc(g, s);
+    for (const gr of s.bonus.grenades) drawGrenadeItem(g, s, gr);       // always in front: they fly above everything
+    drawBlasts(g, s);
+  }
   if (world.theme === 'snow') drawSnowfall(g, s.time);
   drawMarkers(g, s);
   drawParticles(g, s);

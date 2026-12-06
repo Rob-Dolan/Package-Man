@@ -9,12 +9,13 @@ import { LAYOUT as L, onPorch } from './world.js';
 import { throwPackage } from './packages.js';
 import { popup } from './deliveries.js';
 import { glassShatter, successSparkle, crashDebris } from './particles.js';
+import { createDemolition } from './demolition.js';
 
-// Which bonus level fills the slot after `level`. Slots take the list in order;
-// when it runs out, the last one is reused.
+// Which bonus level fills the slot after `level`. Slots take the list in order
+// and go round it again when it runs out.
 export function bonusForLevel(bonuses, level) {
   if (!bonuses.length) return null;
-  return bonuses[Math.min(level - 1, bonuses.length - 1)];
+  return bonuses[(level - 1) % bonuses.length];
 }
 
 // Does this finished level earn its bonus level?
@@ -23,7 +24,8 @@ export function earnsBonus(levelTotal) {
 }
 
 // The street for a bonus level: some of the territory's houses in a new order,
-// each with three front windows and none of the territory's hazards.
+// with none of the territory's hazards. The window-smashing kind also gives
+// every house three front windows.
 export function makeBonusRoute(def, territory, level) {
   const rand = rng((territory.seed ?? 1) * 17 + level * 131 + 5);
   const pool = territory.houses.slice();
@@ -31,14 +33,17 @@ export function makeBonusRoute(def, territory, level) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const values = { ...CONFIG.bonus, packages: def.packages };          // numbers the card can quote
+  const values = { ...CONFIG.bonus, ...CONFIG.demolition, packages: def.packages };     // numbers the card can quote
   const houses = pool.slice(0, def.houses).map((h, i) => {
     const copy = { ...h };
-    for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank', 'driveway']) delete copy[key];
-    // The door goes to one side so three windows fit along the front wall.
-    const left = i % 2 === 0;
-    copy.porch = { ...(h.porch || {}), at: left ? 0.35 : 0.65 };
-    copy.windows = left ? [0.1, 0.64, 0.9] : [0.1, 0.36, 0.9];
+    for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank']) delete copy[key];
+    if (def.kind === 'windows') {
+      // The door goes to one side so three windows fit along the front wall.
+      const left = i % 2 === 0;
+      delete copy.driveway;
+      copy.porch = { ...(h.porch || {}), at: left ? 0.35 : 0.65 };
+      copy.windows = left ? [0.1, 0.64, 0.9] : [0.1, 0.36, 0.9];
+    }
     return copy;
   });
   return {
@@ -66,8 +71,10 @@ export function makeBonusRoute(def, territory, level) {
 // --- session state ------------------------------------------------------------
 export function createBonus(route) {
   if (!route.bonus) return null;
+  if (route.bonus.kind === 'grenades') return createDemolition(route.bonus);
   return {
     def: route.bonus,
+    kind: 'windows',
     left: route.bonus.packages,                 // packages still to throw
     porches: 0,                                 // packages that ended up on a porch
     caught: 0,                                  // times a resident reached the van

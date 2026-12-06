@@ -1,7 +1,7 @@
 // Small pixel particles: dust, impact puffs, glass, cardboard, sparkles.
 // Particles live in world space so they scroll with the street.
 
-const MAX = 400;
+const MAX = 1200;
 
 export function spawn(s, p) {
   if (s.particles.length >= MAX) s.particles.shift();

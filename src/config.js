@@ -164,6 +164,33 @@ export const CONFIG = {
     residentGiveUp: 420,     // a resident this far behind the van gives up
   },
 
+  // The grenade bonus level (Angry Fantasy Bonus 2).
+  demolition: {
+    // The throw. Space sets the speed, Up and Down set the tilt.
+    minSpeed: 150,           // a tap
+    maxSpeed: 430,           // a full meter
+    minAngle: 6,             // degrees above level, tilted all the way down
+    maxAngle: 70,            // tilted all the way up
+    startAim: 0.5,           // tilt at the start of the level (0 = lowest, 1 = highest)
+    aimSpeed: 0.8,           // how fast Up and Down move the tilt, per second (only while Space is held)
+    // Radius in pixels of the hole each kind of hit leaves in the house.
+    crater: { low: 9, mid: 13, top: 20 },
+    // How big each explosion is. 1 is a small pop; a hit on the top of a roof is meant to be huge.
+    blast: { miss: 1.4, rubble: 1.3, low: 1.8, mid: 2.4, top: 5, demolished: 3.6 },
+    // Points for a hit, and the damage it does (percent of a house).
+    topPoints: 150, topDamage: 60,       // the top centre of the roof
+    midPoints: 75, midDamage: 40,        // door-top height up to the top of the roof
+    lowPoints: 40, lowDamage: 25,        // the lower front wall, or the back of the roof
+    topReachAcross: 9,       // how near the roof's centre counts as the top, front to back
+    topReachAlong: 18,       // ...and along the street
+    // Consecutive house hits: streakStep x (streak - 1) each, up to streakCap. (Smaller than
+    // the porch streak, because a house is a far bigger target than a porch.)
+    streakStep: 10,
+    streakCap: 100,
+    demolishedBonus: 300,    // a house reaching 100 percent damage
+    damageBonus: 1,          // at the finish: points per percent of damage along the whole street
+  },
+
   // Beach town hazards.
   beach: {
     driftSpeed: 32,          // the van cannot go faster than this through a sand drift

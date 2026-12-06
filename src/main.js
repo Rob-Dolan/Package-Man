@@ -10,7 +10,7 @@ import { input, attachKeyboard } from './input.js';
 import { TERRITORIES, TUTORIAL, BONUSES } from './routes/index.js';
 import { createSession, updateSession } from './game/session.js';
 import { totalScore } from './game/deliveries.js';
-import { levelInfo, routeForLevel, levelCleared } from './game/levels.js';
+import { levelInfo, routeForLevel, levelCleared, levelCount } from './game/levels.js';
 import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
@@ -60,7 +60,7 @@ let rowsShown = 0;
 
 // The run: which level is being played and the points banked from the levels
 // cleared so far. `card` describes the scorecard after a level ends.
-const run = { level: 1, banked: 0 };
+const run = { level: 1, banked: 0, practice: false };      // practice: started from a shortcut link, never saved
 let card = null;
 
 function newAttract() {
@@ -111,11 +111,31 @@ function restartCurrent() {
 
 function startRun() {
   run.banked = 0;
+  run.practice = false;
   startLevel(1);
+}
+
+// Shortcut links for trying things out, skipping the title screen:
+//   ?level=3   start on level 3
+//   ?bonus=2   start on the bonus level that follows level 2
+// A run started this way is practice: it never saves a high score.
+function startFromLink() {
+  const query = new URLSearchParams(window.location.search);
+  const last = levelCount(TERRITORIES);
+  const pick = (name, max) => {
+    const n = Number(query.get(name));
+    return Number.isInteger(n) && n >= 1 && n <= max ? n : 0;
+  };
+  const level = pick('level', last), bonus = pick('bonus', last - 1);
+  if (!level && !bonus) return;
+  run.banked = 0;
+  run.practice = true;
+  if (bonus) { run.level = bonus; startBonus(); } else startLevel(level);
 }
 
 // The route has been driven to the end: work out what the scorecard says.
 function finishRoute() {
+  const saved = { ...save };
   save.played = true;
   if (session.route.tutorial) {
     card = { mode: 'tutorial', nextName: TERRITORIES[0].name };      // practice: never saved
@@ -146,7 +166,13 @@ function finishRoute() {
       bonusName: bonus ? bonus.name : '',
     };
   }
-  writeSave();
+  if (run.practice) {                      // a shortcut-link run leaves the saved data alone
+    Object.assign(save, saved);
+    card.high = save.highScore;
+    card.isNewHigh = false;
+  } else {
+    writeSave();
+  }
   rowsShown = 0;
   go('score');
 }
@@ -266,4 +292,5 @@ window.__pp = {
   step(n = 1) { for (let i = 0; i < n; i++) step(); render(); },
 };
 
+startFromLink();
 requestAnimationFrame(frame);

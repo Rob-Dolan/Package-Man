@@ -19,6 +19,7 @@ import { createGulls, updateGulls, gullSteals, gullBusy } from './gulls.js';
 import { applyPatches } from './patches.js';
 import { buryPackage } from './snow.js';
 import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents } from './bonus.js';
+import { updateGrenadeThrowing, updateGrenades, finishDemolition } from './demolition.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -147,6 +148,12 @@ function updateThrowing(s, input, dt) {
   }
 }
 
+// The same input with Up and Down taken away.
+const STEER_ONLY = (input) => ({
+  held: (code) => code !== 'ArrowUp' && code !== 'ArrowDown' && input.held(code),
+  pressed: (code) => input.pressed(code),
+});
+
 function updateDriving(s, input, dt) {
   const van = s.van;
   if (input.pressed('KeyP') && s.features.park) {
@@ -154,8 +161,11 @@ function updateDriving(s, input, dt) {
     return;
   }
   if (s.world.patches.length) applyPatches(s, dt);
-  updateVan(van, input, dt);
-  if (s.bonus) updateBonusThrowing(s, input, dt);
+  const grenades = s.bonus && s.bonus.kind === 'grenades';
+  // In the grenade bonus level Up and Down tilt the throw, so the van just cruises.
+  updateVan(van, grenades ? STEER_ONLY(input) : input, dt);
+  if (grenades) updateGrenadeThrowing(s, input, dt);
+  else if (s.bonus) updateBonusThrowing(s, input, dt);
   else if (s.features.throw) updateThrowing(s, input, dt);
 
   s.puffTimer -= dt * (0.4 + van.speed / CONFIG.van.cruiseSpeed);
@@ -178,8 +188,10 @@ function updateFinishing(s, dt) {
   van.braking = true;
   van.speed = Math.max(0, van.speed - CONFIG.van.brake * 0.5 * dt);
   van.v += van.speed * dt;
-  const moving = s.packages.some((p) => p.state === 'flying' || p.state === 'sliding');
+  const inFlight = s.bonus && s.bonus.kind === 'grenades' && s.bonus.grenades.length > 0;
+  const moving = inFlight || s.packages.some((p) => p.state === 'flying' || p.state === 'sliding');
   if (van.speed === 0 && !moving && !gullBusy(s)) {
+    if (s.bonus && s.bonus.kind === 'grenades') finishDemolition(s);
     closeOutDeliveries(s);
     s.mode = 'finished';
   }
@@ -196,7 +208,8 @@ export function updateSession(s, input, dt) {
   updateDogs(s, dt);
   updateTraffic(s, dt);
   updateGulls(s, dt);
-  if (s.bonus) updateResidents(s, dt);
+  if (s.bonus && s.bonus.kind === 'windows') updateResidents(s, dt);
+  if (s.bonus && s.bonus.kind === 'grenades') updateGrenades(s, dt);
 
   updatePackages(s, dt, s.fx);
   setCamera(s.cam, s.van.v);

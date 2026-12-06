@@ -210,6 +210,17 @@ export function createAudio() {
       noise(0.5, { filter: 'bandpass', freq: 500, slideTo: 2200, vol: 0.16, q: 0.8, delay: 0.1 });   // whoosh of flame
       tone(330, 0.3, { type: 'sawtooth', slideTo: 110, vol: 0.14, delay: 0.3 });
     },
+    boom(e) {                                      // a grenade going off
+      const k = e.size ?? 1;
+      noise(0.5 * k + 0.2, { freq: 1600, slideTo: 90, vol: 0.5 * k });
+      tone(120, 0.4, { type: 'sine', slideTo: 34, vol: 0.4 * k });
+      tone(70, 0.5, { type: 'triangle', slideTo: 28, vol: 0.3 * k, delay: 0.02 });
+    },
+    demolish() {                                   // a house coming down
+      noise(1.3, { freq: 900, slideTo: 60, vol: 0.5, delay: 0.1 });
+      for (let k = 0; k < 6; k++) tone(90 - k * 8, 0.3, { type: 'sawtooth', slideTo: 30, vol: 0.16, delay: 0.15 + k * 0.14 });
+      tone(55, 1.0, { type: 'sine', slideTo: 26, vol: 0.4, delay: 0.1 });
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },
