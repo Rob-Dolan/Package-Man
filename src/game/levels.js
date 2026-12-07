@@ -1,9 +1,10 @@
 // Levels. The game is a run of levels through the territories in order, a
-// fixed number of levels per territory. The first level of a territory is its
-// route file exactly as written; each later level is made from that route by
-// harden(): the houses are reshuffled into a new street, the delivery porches
-// get smaller and there are more obstacles. A level is always the same street
-// every time it is played.
+// fixed number of levels per territory (CONFIG.levels.perTerritory, currently
+// one, so every level is a new territory). The first level of a territory is
+// its route file exactly as written. If a territory is given more levels, each
+// later one is made from that route by harden(): the houses are reshuffled into
+// a new street, the delivery porches get smaller and there are more obstacles.
+// A level is always the same street every time it is played.
 
 import { CONFIG } from '../config.js';
 import { rng } from '../util.js';

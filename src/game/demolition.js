@@ -22,6 +22,7 @@ export function createDemolition(def) {
     def,
     kind: 'grenades',
     left: def.packages,          // grenades still to throw
+    queued: false,               // Space was pressed for the next throw and is still held
     aim: CONFIG.demolition.startAim,     // tilt of the throw, 0 (flattest) to 1 (highest)
     grenades: [],                // in flight
     blasts: [],                  // fireballs still expanding: { u, v, h, radius, age, life }
@@ -142,18 +143,28 @@ export function updateGrenadeThrowing(s, input, dt) {
       s.events.push({ type: 'throw', power: c.t });
       c.active = false;
       c.t = 0;
-      s.throwCooldown = T.cooldown;
+      s.throwCooldown = X.cooldown;
       if (B.left === 0) s.notice = { text: 'THAT WAS THE LAST GRENADE - HEAD FOR THE FINISH', color: '#ffe36a', age: 0 };
     }
-  } else if (input.pressed('Space') && s.throwCooldown <= 0) {
+    return;
+  }
+  // The next throw can start at once, whatever is still in the air. A press
+  // that lands in the brief pause after a throw is remembered, so holding
+  // Space straight away starts the next charge as soon as the pause is over.
+  if (input.pressed('Space')) {
     if (B.left > 0) {
-      c.active = true;
-      c.t = 0;
-      c.delivery = null;
+      B.queued = true;
     } else {
       s.notice = { text: 'NO GRENADES LEFT - HEAD FOR THE FINISH', color: '#ffffff', age: 0 };
       s.events.push({ type: 'deny' });
     }
+  }
+  if (!input.held('Space')) B.queued = false;
+  if (B.queued && s.throwCooldown <= 0) {
+    B.queued = false;
+    c.active = true;
+    c.t = 0;
+    c.delivery = null;
   }
 }
 

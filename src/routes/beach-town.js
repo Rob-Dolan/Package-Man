@@ -1,4 +1,4 @@
-// Route data: Beach Town (levels 3 and 4).
+// Route data: Beach Town (the second territory).
 //
 // Uses the same house and obstacle fields as maple-heights.js, plus:
 //

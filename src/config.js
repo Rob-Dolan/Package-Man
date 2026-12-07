@@ -100,10 +100,11 @@ export const CONFIG = {
   },
 
   // Levels. Every package must score points to clear a level and move on.
-  // Each territory lasts perTerritory levels: the first is its route file as
-  // written, and each one after it is that street made harder as set out here.
+  // Each territory lasts perTerritory levels. With 1, every level is a new
+  // territory, played as its route file is written. Set it higher and each
+  // extra level is that territory's street made harder as set out in `harder`.
   levels: {
-    perTerritory: 2,
+    perTerritory: 1,
     harder: {
       shrinkShare: 0.6,      // share of delivery porches (the biggest first) that drop one size
       obstacleFactor: 1.5,   // times as many obstacles of every kind
@@ -173,6 +174,8 @@ export const CONFIG = {
     maxAngle: 70,            // tilted all the way up
     startAim: 0.5,           // tilt at the start of the level (0 = lowest, 1 = highest)
     aimSpeed: 0.8,           // how fast Up and Down move the tilt, per second (only while Space is held)
+    cooldown: 0.08,          // pause after a throw before the next one can start charging. Grenades
+                             // already in the air never hold up the next throw.
     // Radius in pixels of the hole each kind of hit leaves in the house.
     crater: { low: 9, mid: 13, top: 20 },
     // How big each explosion is. 1 is a small pop; a hit on the top of a roof is meant to be huge.

@@ -1,4 +1,4 @@
-// Route data: Christmas Village (levels 5 and 6).
+// Route data: Christmas Village (the third territory).
 //
 // Uses the same house and obstacle fields as maple-heights.js, plus:
 //
