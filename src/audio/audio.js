@@ -249,6 +249,14 @@ export function createAudio() {
         noise(0.1, { filter: 'bandpass', freq: 500, vol: 0.08, delay: d, q: 3 });
       }
     },
+    thief() { tone(740, 0.07, { type: 'square', vol: 0.07 }); tone(988, 0.09, { type: 'square', vol: 0.07, delay: 0.07 }); },
+    thiefHit(e) {                                  // rises with the multiplier
+      const base = [523.25, 587.33, 659.25, 783.99, 880][Math.min(4, (e.multiplier || 2) - 2)] || 523.25;
+      tone(base, 0.09, { vol: 0.13 });
+      tone(base * 1.5, 0.14, { vol: 0.13, delay: 0.07 });
+      tone(base * 2, 0.2, { type: 'triangle', vol: 0.12, delay: 0.14 });
+      noise(0.08, { freq: 900, vol: 0.12 });
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },

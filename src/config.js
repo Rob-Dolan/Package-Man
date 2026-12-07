@@ -219,6 +219,39 @@ export const CONFIG = {
     damageBonus: 1,          // at the finish: points per percent of damage along the whole street
   },
 
+  // The thief-chasing bonus round (Daydream Bonus Round: Porch Pirate Payback).
+  // The van drives and throws as in the main game; everything here is about
+  // the thieves and the bystanders.
+  pirates: {
+    thieves: 20,
+    reloadSeconds: 0.4,      // pause between throws (packages are unlimited)
+    maxMultiplier: 5,        // each hit in a row adds 1 to the multiplier, up to this; a miss resets it to 1
+    spawnSpan: 0.85,         // the thieves appear over this share of the street
+    endSeconds: 1.6,         // pause after the last thief is stopped or gone, before the round ends
+    pairChance: 0.4,         // chance that two thieves appear together instead of one
+    maxAtOnce: 4,            // no more appear while this many are already on the run
+    spawnAhead: [150, 250],  // how far ahead of the van a thief appears, from and to
+    // The four kinds of thief: speed along the street (the van cruises at 75 and tops out at 165),
+    // points for a hit, and how many of the 20 are of that kind.
+    types: {
+      jogger: { speed: 40, points: 100, count: 7 },
+      sprinter: { speed: 95, points: 200, count: 6 },
+      zigzagger: { speed: 66, points: 300, count: 4 },
+      scooter: { speed: 150, points: 500, count: 3 },
+    },
+    zigzagSeconds: [0.35, 0.9],   // a zigzagger changes direction this often, from and to
+    acrossSpeed: 0.6,        // how fast a thief crosses lawns and sidewalk, as a share of its speed
+    hitAcross: 8,            // how near a package must pass to hit someone: across the street,
+    hitAlong: 14,            //   along it,
+    hitHeight: 24,           //   and no higher than this
+    tumbleSeconds: 1.2,      // how long a thief rolls after being hit
+    returnSeconds: 0.8,      // how long the stolen parcel takes to fly back to its porch
+    // Bystanders: no mask, no parcel, and not to be hit.
+    bystanders: 5,
+    bystanderSpeed: 30,
+    bystanderPenalty: -200,
+  },
+
   // Farm country hazards.
   farm: {
     tractorSpeed: 28,        // a tractor crawls up our lane at this speed (the van cruises at 75)

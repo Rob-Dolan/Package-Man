@@ -21,6 +21,7 @@ import { buryPackage } from './snow.js';
 import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents } from './bonus.js';
 import { updateGrenadeThrowing, updateGrenades, finishDemolition } from './demolition.js';
 import { updateWrecking, swinging, finishWrecking } from './wrecking.js';
+import { updatePirates, piratesRest, finishPirates } from './pirates.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -78,8 +79,13 @@ function makeFx(s) {
   const S = CONFIG.scoring;
   return {
     impact(p, kind, info) {
-      if (kind === 'window' && s.bonus) {
+      if (kind === 'window' && s.bonus && s.bonus.kind === 'windows') {
         bonusWindowBroken(s, p, info);
+      } else if (kind === 'window' && s.bonus) {           // other bonus rounds: it breaks, and that is all
+        info.window.broken = true;
+        info.house.sprite = null;
+        glassShatter(s, L.frontU - 2, p.v, p.h + 3);
+        s.events.push({ type: 'window' });
       } else if (kind === 'window') {
         info.window.broken = true;
         info.house.sprite = null;
@@ -105,6 +111,7 @@ function makeFx(s) {
       }
     },
     rest(p) {
+      if (s.bonus && s.bonus.kind === 'pirates') { piratesRest(s, p); return; }
       if (s.bonus) { bonusRest(s, p); return; }
       const d = p.delivery;
       if (!d || d.status === 'done') return;
@@ -167,8 +174,10 @@ function updateDriving(s, input, dt) {
   const grenades = s.bonus && s.bonus.kind === 'grenades', wrecking = s.bonus && s.bonus.kind === 'wrecking';
   // In the grenade and wrecking ball rounds the van (or crane truck) just cruises.
   updateVan(van, grenades || wrecking ? STEER_ONLY(input) : input, dt);
+  const pirates = s.bonus && s.bonus.kind === 'pirates';
   if (wrecking) updateWrecking(s, input, dt);
   else if (grenades) updateGrenadeThrowing(s, input, dt);
+  else if (pirates) { /* thrown from updatePirates, with the rest of that round */ }
   else if (s.bonus) updateBonusThrowing(s, input, dt);
   else if (s.features.throw) updateThrowing(s, input, dt);
 
@@ -179,6 +188,12 @@ function updateDriving(s, input, dt) {
   }
   if (van.stall > 0 && s.fxRand() < 0.35) stallSmoke(s, van.u, van.v + CONFIG.van.length / 2 - 8);
 
+  if (pirates && s.bonus.done) {                 // every thief is dealt with: the round ends here
+    s.mode = 'finishing';
+    s.charge.active = false;
+    s.events.push({ type: 'finish' });
+    return;
+  }
   if (van.v >= s.world.finishV) {
     s.mode = 'finishing';
     s.charge.active = false;
@@ -199,6 +214,7 @@ function updateFinishing(s, dt) {
   if (van.speed === 0 && !moving && !gullBusy(s)) {
     if (s.bonus && s.bonus.kind === 'grenades') finishDemolition(s);
     if (wrecking) finishWrecking(s);
+    if (s.bonus && s.bonus.kind === 'pirates') finishPirates(s);
     closeOutDeliveries(s);
     s.mode = 'finished';
   }
@@ -219,6 +235,7 @@ export function updateSession(s, input, dt) {
   if (s.bonus && s.bonus.kind === 'grenades') updateGrenades(s, dt);
 
   updatePackages(s, dt, s.fx);
+  if (s.bonus && s.bonus.kind === 'pirates') updatePirates(s, input, dt);
   setCamera(s.cam, s.van.v);
   if (s.mode === 'driving') checkPassedHouses(s);
 

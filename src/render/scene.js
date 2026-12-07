@@ -13,6 +13,8 @@ import { getTree } from './sprites/tree.js';
 import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel, drawBoard, drawWrecked } from './sprites/props.js';
 import { drawCraneTruck, drawWreckingBall, CRANE_TIP } from './sprites/crane.js';
 import { swingPreview, ballPosition } from '../game/wrecking.js';
+import { drawRunner } from './sprites/pirates.js';
+import { parcelPosition } from '../game/pirates.js';
 import { drawSurfer } from './sprites/surfer.js';
 import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawCarolers } from './sprites/carolers.js';
@@ -160,6 +162,16 @@ function drawResidentItem(g, s, r) {
   const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v, groundHeight(s.world, r.u, r.v));
   if (x < -20 || x > VW + 20 || y < -10 || y > VH + 30) return;
   drawResident(g, x, y, r, s.time);
+}
+
+// Porch Pirate Payback: thieves and bystanders.
+function drawThiefItem(g, s, r) {
+  const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v, groundHeight(s.world, r.u, r.v));
+  if (x > -20 && x < VW + 20 && y > -10 && y < VH + 30) drawRunner(g, x, y, r, s.time, true);
+}
+function drawBystanderItem(g, s, r) {
+  const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v);
+  if (x > -20 && x < VW + 20 && y > -10 && y < VH + 30) drawRunner(g, x, y, r, s.time, false);
 }
 
 // The wrecking ball on its chain, and while it is being wound up, a line on
@@ -404,6 +416,10 @@ export function drawScene(g, s) {
   if (s.bonus && s.bonus.kind === 'windows') {
     for (const r of s.bonus.residents) items.push({ key: depth(r.u, r.v) - 1, draw: drawResidentItem, ref: r });
   }
+  if (s.bonus && s.bonus.kind === 'pirates') {
+    for (const t of s.bonus.thieves) items.push({ key: depth(t.u, t.v) - 1, draw: drawThiefItem, ref: t });
+    for (const b of s.bonus.bystanders) items.push({ key: depth(b.u, b.v) - 1, draw: drawBystanderItem, ref: b });
+  }
   if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
 
   items.sort((a, b) => b.key - a.key);
@@ -416,6 +432,13 @@ export function drawScene(g, s) {
     drawBlasts(g, s);
   }
   if (s.bonus && s.bonus.kind === 'wrecking') drawWrecker(g, s);
+  if (s.bonus && s.bonus.kind === 'pirates') {                 // stolen parcels flying back to their porches
+    for (const q of s.bonus.parcels) {
+      const p = parcelPosition(q);
+      drawPackageShadow(g, screenX(cam, p.u, p.v), screenY(cam, p.v), p.h);
+      drawPackageFlying(g, screenX(cam, p.u, p.v), screenY(cam, p.v, p.h) - 4, q.t * 14, false);
+    }
+  }
   if (world.theme === 'snow') drawSnowfall(g, s.time);
   drawMarkers(g, s);
   drawParticles(g, s);

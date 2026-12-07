@@ -207,7 +207,12 @@ export function drawScorecard(g, s, t, info) {
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
   const bonusCard = info.mode === 'bonus' || info.mode === 'bonusFinal';
-  if (bonusCard && s.bonus.kind === 'wrecking') {
+  if (bonusCard && s.bonus.kind === 'pirates') {
+    const B = s.bonus, P = CONFIG.pirates;
+    row(0, 'THIEVES STOPPED', `${B.stopped} OF ${P.thieves}`, String(B.thiefPoints), TEXT, '#ffe36a');
+    row(1, 'BEST MULTIPLIER', '', `*${B.best}`, '#7fe8ff');
+    row(2, 'BYSTANDERS HIT', String(B.innocents), String(B.innocents * P.bystanderPenalty), B.innocents ? '#ff8a7a' : TEXT);
+  } else if (bonusCard && s.bonus.kind === 'wrecking') {
     const B = s.bonus;
     row(0, 'SMASHED', `${B.hits} HOUSE HIT${B.hits === 1 ? '' : 'S'}, ${B.objects} OTHER`, String(B.hitPoints + B.objectPoints), TEXT, '#ffe36a');
     row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');

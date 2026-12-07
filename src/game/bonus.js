@@ -11,6 +11,7 @@ import { popup } from './deliveries.js';
 import { glassShatter, successSparkle, crashDebris } from './particles.js';
 import { createDemolition } from './demolition.js';
 import { createWrecking } from './wrecking.js';
+import { createPirates } from './pirates.js';
 
 // Which bonus level fills the slot after `level`. Slots take the list in order
 // and go round it again when it runs out.
@@ -34,9 +35,11 @@ export function makeBonusRoute(def, territory, level) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const rules = { windows: CONFIG.bonus, grenades: CONFIG.demolition, wrecking: CONFIG.wrecking }[def.kind] || {};
+  const rules = { windows: CONFIG.bonus, grenades: CONFIG.demolition, wrecking: CONFIG.wrecking, pirates: CONFIG.pirates }[def.kind] || {};
   const values = { ...rules, packages: def.packages };     // numbers the card can quote
-  const houses = pool.slice(0, def.houses).map((h, i) => {
+  // (A bonus street longer than the territory has houses takes them round again.)
+  const picked = Array.from({ length: def.houses }, (_, i) => pool[i % pool.length]);
+  const houses = picked.map((h, i) => {
     const copy = { ...h };
     for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank']) delete copy[key];
     if (def.kind === 'windows') {
@@ -64,7 +67,8 @@ export function makeBonusRoute(def, territory, level) {
       badge: 'BONUS',
       prompt: 'PRESS ENTER OR SPACE TO BEGIN',
     }] : [],
-    features: { park: false, timer: false },      // nothing to carry, and no clock
+    // Nothing to carry and no clock. (The thief round has its own combo in place of streaks.)
+    features: { park: false, timer: false, ...(def.kind === 'pirates' ? { streak: false } : {}) },
     bonus: def,
     houses,
     obstacles: [],
@@ -76,6 +80,7 @@ export function createBonus(route) {
   if (!route.bonus) return null;
   if (route.bonus.kind === 'grenades') return createDemolition(route.bonus);
   if (route.bonus.kind === 'wrecking') return createWrecking(route.bonus);
+  if (route.bonus.kind === 'pirates') return createPirates(route.bonus);
   return {
     def: route.bonus,
     kind: 'windows',

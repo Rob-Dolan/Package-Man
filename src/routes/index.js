@@ -9,6 +9,7 @@ import rookieRow from './rookie-row.js';
 import windowBreak from './daydream-window-break.js';
 import bombSquad from './daydream-bomb-squad.js';
 import wreckingBall from './daydream-wrecking-ball.js';
+import porchPirates from './daydream-porch-pirates.js';
 
 export const TERRITORIES = [mapleHeights, beachTown, christmasVillage, farmCountry];
 
@@ -16,7 +17,7 @@ export const TERRITORIES = [mapleHeights, beachTown, christmasVillage, farmCount
 // high enough score. The first bonus slot (after level 1) uses the first entry,
 // the second slot the second, and so on, going round the list again when it
 // runs out. Every level has a slot after it, the last level included.
-export const BONUSES = [windowBreak, bombSquad, wreckingBall];
+export const BONUSES = [windowBreak, bombSquad, wreckingBall, porchPirates];
 
 // The optional tutorial level offered on the title screen.
 export const TUTORIAL = rookieRow;

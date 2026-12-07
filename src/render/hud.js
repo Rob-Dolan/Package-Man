@@ -38,7 +38,13 @@ export function drawHud(g, s, opts = {}) {
   const d = currentDelivery(s);
   if (F.throw) {
     field(g, 6, 'SCORE', formatScore(s.run.banked + totalScore(s.score)));
-    if (s.bonus && s.bonus.kind === 'wrecking') {
+    if (s.bonus && s.bonus.kind === 'pirates') {
+      // Thief round: the score multiplier and thieves stopped.
+      const B = s.bonus, P = CONFIG.pirates;
+      field(g, 60, 'COMBO', '*' + B.multiplier, B.multiplier >= 3 ? '#ffd23a' : B.multiplier > 1 ? VALUE : LABEL);
+      field(g, 106, 'THIEVES', `${String(B.stopped).padStart(2, '0')}/${P.thieves}`, VALUE);
+      drawText(g, 'BONUS', 300, 2, '#ffe36a', { font: 'small' });
+    } else if (s.bonus && s.bonus.kind === 'wrecking') {
       // Wrecking ball round: houses flattened, and how much of the street is wrecked.
       field(g, 106, 'FLATTENED', String(s.bonus.demolished).padStart(2, '0'), VALUE);
       field(g, 236, 'DAMAGE', `${Math.round(streetDamage(s))}%`, '#ff8a3a');
@@ -133,7 +139,8 @@ export function drawHud(g, s, opts = {}) {
     hintColor = '#d8ecff';
   }
   if (!hint && s.bonus && s.mode === 'driving') {
-    if (s.bonus.kind === 'wrecking') hint = 'HOLD SPACE TO WIND UP - LET GO TO SWING - HIT THE MIDDLE';
+    if (s.bonus.kind === 'pirates') hint = 'HIT THE MASKED THIEVES - NOT THE BYSTANDERS';
+    else if (s.bonus.kind === 'wrecking') hint = 'HOLD SPACE TO WIND UP - LET GO TO SWING - HIT THE MIDDLE';
     else if (s.bonus.kind === 'grenades') hint = s.bonus.left ? 'HOLD SPACE: POWER - UP / DOWN WHILE HOLDING: TILT' : 'NO GRENADES LEFT - HEAD FOR THE FINISH';
     else hint = s.bonus.left ? 'SMASH THE WINDOWS - KEEP OFF THE PORCHES - KEEP MOVING' : 'NO PACKAGES LEFT - HEAD FOR THE FINISH';
     hintColor = '#ffe36a';

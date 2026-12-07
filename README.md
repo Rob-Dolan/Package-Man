@@ -66,8 +66,8 @@ The tutorial is highlighted by default until a route has been finished once.
 - Each territory is one level, so every level is somewhere new.
 
 A full run goes: level 1, Window Break, level 2, Bomb Squad, level 3, Wrecking
-Ball, level 4, Window Break again. Each bonus round is played only if you earn
-it on the level before, and the three rounds take turns in that order.
+Ball, level 4, Porch Pirate Payback. Each bonus round is played only if you earn
+it on the level before, and the four rounds take turns in that order.
 
 | Level | Territory | What is new |
 | --- | --- | --- |
@@ -138,6 +138,33 @@ are unlimited, and nothing chases you.
   lamps, hydrants, snowmen. Each is worth 15.
 - Consecutive swings that hit a house build a streak worth 10 x (streak - 1),
   up to 100 each. A swing that hits no house ends it.
+
+**Daydream Bonus Round: Porch Pirate Payback** (after level 4): the street,
+the van and the charge throw are the same as in a level, but masked thieves
+are running off with parcels and your packages are for them. Packages are
+unlimited, with about 0.4 seconds between throws.
+
+- 20 thieves appear over the street, one or two at a time. All wear a mask and
+  carry a parcel. Some run along the sidewalk with you, some toward you, some
+  cut across the lawns and some dart for the road. One that leaves the screen
+  has escaped and scores nothing.
+
+  | Thief | Look | Moves | Points |
+  |---|---|---|---|
+  | Jogger | grey tracksuit | slow, straight | 100 |
+  | Sprinter | red with a white stripe | fast, straight | 200 |
+  | Zigzagger | purple and green hoops | medium, changes direction | 300 |
+  | Scooter rider | orange helmet, on a scooter | very fast | 500 |
+
+- A hit sends the thief tumbling and the parcel flies back to its porch.
+- Each hit in a row raises the multiplier by 1, up to x5, and a thief scores
+  its points times the multiplier. A throw that hits nobody puts it back to x1.
+- About 5 bystanders pass by: a jogger, a dog walker and a mail carrier. They
+  have no mask and no parcel. Hitting one costs 200 and resets the multiplier.
+- The round ends a moment after the last thief has been stopped or has got
+  away.
+- The end screen shows thieves stopped out of 20, your best multiplier,
+  bystanders hit, and the total.
 - At the finish there is 1 point for every percent of damage along the street.
 
 ## Controls
@@ -212,7 +239,10 @@ penalties, and how fast the residents run. The grenade bonus round is under
 `demolition`: the throw's speed and tilt range, the points and damage for each
 kind of hit, and its streak, demolition and total-damage bonuses. The wrecking
 ball round is under `wrecking`: how far the swing reaches, how long it takes,
-and how power and aim turn into damage and points.
+and how power and aim turn into damage and points. The thief round is under
+`pirates`: how many thieves and how they are spaced, each type's speed, points
+and share, the multiplier cap, the reload time, and the bystanders and their
+penalty.
 
 ## Adding a territory
 
@@ -251,14 +281,15 @@ src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
                       christmas-village, farm-country), rookie-row (the tutorial), and
-                      daydream-window-break, daydream-bomb-squad and
-                      daydream-wrecking-ball (the bonus rounds)
+                      daydream-window-break, daydream-bomb-squad,
+                      daydream-wrecking-ball and daydream-porch-pirates (the
+                      bonus rounds)
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
                       cards), gulls (seagulls), patches (sand drifts and ice),
                       snow (snowbanks), bonus (bonus rounds and angry residents),
                       demolition (the grenade bonus round), wrecking (the wrecking
-                      ball bonus round)
+                      ball bonus round), pirates (the thief bonus round)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music
