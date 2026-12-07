@@ -7,7 +7,7 @@ import { vnoise } from '../../util.js';
 
 const HEIGHT = 12;       // how tall the heap stands at its highest, in pixels
 
-const WHITE = '#ffffff', SNOW = '#f1f6fb', SOFT = '#dde8f3', SHADE = '#bccde2', DEEP = '#9db3d0', EDGE = '#7f97bb';
+const WHITE = '#ffffff', SNOW = '#f1f6fb', SOFT = '#e3ecf5', SHADE = '#cddaea', DEEP = '#b4c6dd', FOOT = '#c3d2e5', RIM = '#b3c5dc';
 
 // Cached sprite for a bank with the given half-widths: { canvas, ax, ay },
 // where (ax, ay) is the point on the ground under its centre.
@@ -37,15 +37,37 @@ export function getSnowbank(ru, rv, seed) {
         const across = top(du + 1.5, dv) - top(du - 1.5, dv);        // > 0: rising to the right, facing left
         const toward = top(du, dv - 2) - top(du, dv + 2);             // < 0: falling toward the viewer
         const q = (du / ru) * (du / ru) + (dv / rv) * (dv / rv);
+        // Gentle shading only: the far-from-light side is a soft blue, never a
+        // dark band, so the heap sits in the snow rather than on a shadow.
         let color = SNOW;
         if (across > 1.1) color = WHITE;
-        else if (across < -2.2) color = DEEP;
-        else if (across < -0.8) color = SHADE;
+        else if (across < -2.6 && q < 0.8) color = DEEP;
+        else if (across < -1.0) color = SHADE;
         else if (toward < -1.6) color = SOFT;
-        if (q > 0.9 && (du > 0 || dv < 0)) color = EDGE;               // the foot of the heap, in shadow
         g.fillStyle = color;
         g.fillRect(x, y - Math.round(h), 1, Math.round(h) + 1);
       }
+    }
+    // A thin, soft line along the top of the heap's outline, so it stands out
+    // from the snow lying behind it. Only where the heap is a few pixels tall,
+    // so the line fades out toward the ends.
+    const img = g.getImageData(0, 0, canvas.width, canvas.height);
+    const opaque = (x, y) => img.data[(y * canvas.width + x) * 4 + 3] > 0;
+    g.fillStyle = RIM;
+    for (let x = 0; x < canvas.width; x++) {
+      let top = -1, bottom = -1;
+      for (let y = 0; y < canvas.height; y++) {
+        if (!opaque(x, y)) continue;
+        if (top < 0) top = y;
+        bottom = y;
+      }
+      if (top >= 0 && bottom - top >= 5) g.fillRect(x, top, 1, 1);
+    }
+    // where the heap meets the ground: a single faint line along its near edge
+    g.fillStyle = FOOT;
+    for (let du = -ru + 1; du < ru; du++) {
+      const dv = -rv * Math.sqrt(1 - (du / ru) * (du / ru));
+      g.fillRect(ax + Math.round(du - dv / 2), ay - Math.round(dv / 2), 1, 1);
     }
     // a few glints on the lit side
     g.fillStyle = WHITE;

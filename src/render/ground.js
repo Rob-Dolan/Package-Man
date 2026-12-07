@@ -10,7 +10,6 @@
 
 import { CONFIG } from '../config.js';
 import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL, shoreU } from '../game/world.js';
-import { bankShapes } from '../game/snow.js';
 import { hash2, vnoise, mod } from '../util.js';
 import { makeCanvas } from './pixel.js';
 
@@ -62,7 +61,6 @@ const B = Object.fromEntries(Object.entries({
 // Snow theme colours.
 const S = Object.fromEntries(Object.entries({
   snow: '#f3f7fb', snowHi: '#ffffff', snowShade: '#dde7f1', snowBlue: '#c6d6e8', snowDeep: '#aebfd6',
-  bankShade: '#b9cbe2',
   slush: '#a9b3bf', slushDark: '#8e98a6',
   ice: '#bfe2f1', iceHi: '#f2fbff', iceDark: '#9fcbe0', iceEdge: '#d4ecf5',
   rink: '#cfe9f3', rinkLine: '#eaf7fc', rinkDark: '#b4d6e6',
@@ -158,16 +156,6 @@ function snow(u, v, n) {
   if (t > 0.7) return S.snowHi;
   if (t < 0.3) return n < 90 ? S.snowBlue : S.snowShade;
   return n < 26 ? S.snowShade : S.snow;
-}
-
-// The shadow a snowbank casts on the ground: the heap itself stands up off the
-// ground and is drawn as a sprite (render/sprites/snowbank.js). The shadow
-// falls toward the viewer and to the right, like the houses' shadows.
-function bankShadow(bank, u, v) {
-  const du = (u - bank.u - 6) / (bank.ru + 2), dv = (v - bank.v + 7) / (bank.rv + 2);
-  const q = du * du + dv * dv;
-  if (q >= 1) return 0;
-  return q > 0.7 ? S.snowBlue : S.bankShade;
 }
 
 function sidewalk(v, n) {
@@ -310,12 +298,6 @@ function frontYard(hs, u, v, n) {
     if (c) return c;
   }
   if (u >= hs.porch.u0 && v >= hs.porch.v0 && v < hs.porch.v1) return C.underPorch;
-  if (hs.snowbank) {
-    for (const bank of hs.banks || (hs.banks = bankShapes(hs))) {
-      const c = bankShadow(bank, u, v);
-      if (c) return c;
-    }
-  }
   const wk = hs.walk;
   if (u < hs.porch.u0 && v >= wk.v0 && v < wk.v1) {
     const pal = WALKS[wk.style] || WALKS.stone;
