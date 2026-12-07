@@ -151,4 +151,17 @@ export function drawHud(g, s, opts = {}) {
     rect(g, 'rgba(21,19,29,0.82)', cx - w / 2 - 4, VH - 12, w + 8, 9);
     drawText(g, hint, cx, VH - 10, hintColor, { font: 'small', align: 'center' });
   }
+
+  // The window round's reminder: big, flashing, across the top of the street.
+  if (s.bonus && s.bonus.kind === 'windows' && s.bonus.remind > 0) {
+    const X = CONFIG.bonus, flash = Math.floor((X.reminderSeconds - s.bonus.remind) * X.reminderFlashes * 2);
+    if (flash % 2 === 0) {
+      const color = flash % 4 === 0 ? '#ffe36a' : '#ffffff';
+      const lines = ['BREAK AS MANY WINDOWS', 'AS YOU CAN!'];
+      rect(g, 'rgba(21,19,29,0.78)', 0, 26, VW, 44);
+      rect(g, color, 0, 26, VW, 1);
+      rect(g, color, 0, 69, VW, 1);
+      lines.forEach((text, k) => drawText(g, text, VW / 2, 31 + k * 19, color, { scale: 2, align: 'center', outline: '#2a1a10' }));
+    }
+  }
 }

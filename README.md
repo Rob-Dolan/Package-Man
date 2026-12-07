@@ -110,6 +110,9 @@ explains the rules and waits for Enter or Space.
 - Break a second window at the same house and the resident is too furious to
   chase: hair on fire, face bright red, they just stand and yell.
 - There is no traffic, no dogs and no clock.
+- Drive past the first three houses without breaking a window and BREAK AS MANY
+  WINDOWS AS YOU CAN! flashes across the screen. It comes back every three
+  houses until a window breaks.
 
 **Daydream Bonus Round: Bomb Squad**: the same kind of street, 30 grenades, and
 nothing chasing you. It is played after level 2.

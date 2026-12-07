@@ -163,6 +163,11 @@ export const CONFIG = {
     residentSpeedAcross: 46, // residents are slower than the van's cruising speed
     residentSpeedAlong: 58,
     residentGiveUp: 420,     // a resident this far behind the van gives up
+    // The window round's reminder, flashed up if no window has been broken yet.
+    reminderAfterHouses: 3,  // houses driven past before it first shows
+    reminderEveryHouses: 3,  // and again after this many more, for as long as no window is broken
+    reminderSeconds: 2.6,    // how long it stays up
+    reminderFlashes: 3,      // flashes per second
   },
 
   // The grenade bonus round (Daydream Bonus Round: Bomb Squad).

@@ -18,7 +18,7 @@ import { createTutor, updateTutor } from './lessons.js';
 import { createGulls, updateGulls, gullSteals, gullBusy } from './gulls.js';
 import { applyPatches } from './patches.js';
 import { buryPackage } from './snow.js';
-import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents } from './bonus.js';
+import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents, updateWindowReminder } from './bonus.js';
 import { updateGrenadeThrowing, updateGrenades, finishDemolition } from './demolition.js';
 import { updateWrecking, swinging, finishWrecking } from './wrecking.js';
 import { updatePirates, piratesRest, finishPirates } from './pirates.js';
@@ -231,7 +231,7 @@ export function updateSession(s, input, dt) {
   updateDogs(s, dt);
   updateTraffic(s, dt);
   updateGulls(s, dt);
-  if (s.bonus && s.bonus.kind === 'windows') updateResidents(s, dt);
+  if (s.bonus && s.bonus.kind === 'windows') { updateResidents(s, dt); updateWindowReminder(s, dt); }
   if (s.bonus && s.bonus.kind === 'grenades') updateGrenades(s, dt);
 
   updatePackages(s, dt, s.fx);

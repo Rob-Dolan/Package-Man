@@ -89,6 +89,8 @@ export function createBonus(route) {
     caught: 0,                                  // times a resident reached the van
     residents: [],
     said: false,                                // "no packages left" has been shown
+    remind: 0,                                  // seconds the "break windows" reminder still has to show
+    remindAt: CONFIG.bonus.reminderAfterHouses, // houses passed when it next shows, if no window is broken by then
   };
 }
 
@@ -118,6 +120,21 @@ export function updateBonusThrowing(s, input, dt) {
       s.notice = { text: 'NO PACKAGES LEFT - HEAD FOR THE FINISH', color: '#ffffff', age: 0 };
       s.events.push({ type: 'deny' });
     }
+  }
+}
+
+// A player who has driven past the first few houses without breaking a window
+// gets a flashing reminder of what the round is for, repeated every few houses
+// until one breaks.
+export function updateWindowReminder(s, dt) {
+  const X = CONFIG.bonus, B = s.bonus;
+  B.remind = Math.max(0, B.remind - dt);
+  if (s.score.windows > 0 || B.left <= 0 || s.mode !== 'driving') { B.remind = 0; return; }
+  const passed = s.world.houses.filter((h) => h.v1 < s.van.v).length;
+  if (passed >= B.remindAt) {
+    B.remind = X.reminderSeconds;
+    B.remindAt = passed + X.reminderEveryHouses;
+    s.events.push({ type: 'reminder' });
   }
 }
 

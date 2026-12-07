@@ -262,6 +262,9 @@ export function createAudio() {
     },
     ui() { tone(880, 0.06, { vol: 0.1 }); tone(1174.66, 0.08, { vol: 0.1, delay: 0.05 }); },
     tick() { tone(1318.51, 0.03, { vol: 0.05 }); },
+    reminder() {                                   // the window round's nudge: three quick pips
+      for (let k = 0; k < 3; k++) tone(k === 2 ? 1174.66 : 880, 0.09, { vol: 0.1, delay: k * 0.11 });
+    },
     // --- the scorecard ---
     count(e) { tone(520 + 900 * (e.progress || 0), 0.04, { vol: 0.045 }); },      // the total counting up
     tally() {                                      // the total lands: ta-da!
