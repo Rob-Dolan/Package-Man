@@ -1,6 +1,6 @@
 // Bonus levels. A bonus level is a short street built from the houses of the
 // territory just cleared, played under its own rules. This file builds that
-// street and runs the 'windows' kind (Angry Fantasy Bonus): throw at will, break
+// street and runs the 'windows' kind (Daydream Bonus Round: Window Break): throw at will, break
 // windows for points, keep off the porches, and outrun the residents.
 
 import { CONFIG } from '../config.js';
@@ -55,9 +55,10 @@ export function makeBonusRoute(def, territory, level) {
     // moves, and this one waits for Enter or Space.
     lessons: def.card ? [{
       title: def.card.title,
+      subtitle: def.card.subtitle,
       text: def.card.text.map((line) => line.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? '?'))),
       keys: ['Enter', 'Space'],
-      tag: 'BONUS LEVEL',
+      tag: '',
       badge: 'BONUS',
       prompt: 'PRESS ENTER OR SPACE TO BEGIN',
     }] : [],

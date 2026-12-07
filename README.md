@@ -22,8 +22,8 @@ npm install               # once, to fetch Vite
 npm run dev               # http://localhost:5174
 ```
 
-To jump straight to a level or bonus level while trying things out, add
-`?level=3` (start on level 3) or `?bonus=2` (start on the bonus level that
+To jump straight to a level or bonus round while trying things out, add
+`?level=3` (start on level 3) or `?bonus=2` (start on the bonus round that
 follows level 2) to the address, for example `http://localhost:5174/?bonus=2`.
 A run started this way never saves a high score.
 
@@ -74,13 +74,15 @@ The tutorial is highlighted by default until a route has been finished once.
 
 More territories are planned; for now the run ends after level 3.
 
-### Bonus levels
+### Daydream Bonus Rounds
 
 Clear a level with all 15 packages delivered and at least 2500 points on that
-level, and a bonus level is played before the next level. Its score is added to
-your run total, and the next level follows whatever you score.
+level, and a bonus round is played before the next level. The bonus rounds are
+the driver's daydreams about getting back at thankless customers: none of it
+really happens. A round's score is added to your run total, and the next level
+follows whatever you score.
 
-**Angry Fantasy Bonus**: a 15-house street built
+**Daydream Bonus Round: Window Break**: a 15-house street built
 from the houses of the territory you just cleared, with three windows on every
 house, and 30 packages to throw whenever you like. It opens on a card that
 explains the rules and waits for Enter or Space.
@@ -97,8 +99,8 @@ explains the rules and waits for Enter or Space.
   chase: hair on fire, face bright red, they just stand and yell.
 - There is no traffic, no dogs and no clock.
 
-**Angry Fantasy Bonus 2**: the same kind of street, 30 grenades, and nothing
-chasing you. The two bonus levels alternate: windows after level 1, grenades
+**Daydream Bonus Round: Bomb Squad**: the same kind of street, 30 grenades, and
+nothing chasing you. The two bonus rounds alternate: windows after level 1, grenades
 after level 2, and so on as more levels are added.
 
 - Hold Space for power, as with packages. While it is held, Up and Down tilt the
@@ -127,7 +129,7 @@ after level 2, and so on as more levels are added.
 | M | Mute | Mute |
 
 Restarting drops the points from the attempt in progress and keeps what you
-banked on earlier levels. It works on the tutorial and bonus levels too.
+banked on earlier levels. It works on the tutorial and bonus rounds too.
 
 With neither Up nor Down held the van keeps a steady slow pace. It never
 reverses. On foot, walk back into the van to drive on.
@@ -179,9 +181,9 @@ many levels each territory lasts (now 1). If you raise it, each extra level is
 a harder version of that territory's street, generated as set out in `harder`
 (the share of porches that shrink, the obstacle multiplier, extra dogs,
 seagulls and snowbanks). The beach hazards are under `beach` and the
-Christmas village's under `christmas`. Bonus levels are under `bonus`: the
+Christmas village's under `christmas`. Bonus rounds are under `bonus`: the
 score needed to unlock one, the points per window, the porch and caught
-penalties, and how fast the residents run. The grenade bonus level is under
+penalties, and how fast the residents run. The grenade bonus round is under
 `demolition`: the throw's speed and tilt range, the points and damage for each
 kind of hit, and its streak, demolition and total-damage bonuses.
 
@@ -216,13 +218,13 @@ src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
-                      christmas-village), rookie-row (the tutorial), angry-fantasy
-                      and angry-fantasy-2 (the bonus levels)
+                      christmas-village), rookie-row (the tutorial), and
+                      daydream-window-break and daydream-bomb-squad (the bonus rounds)
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
                       cards), gulls (seagulls), patches (sand drifts and ice),
-                      snow (snowbanks), bonus (bonus levels and angry residents),
-                      demolition (the grenade bonus level)
+                      snow (snowbanks), bonus (bonus rounds and angry residents),
+                      demolition (the grenade bonus round)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music

@@ -115,18 +115,25 @@ export function drawTitle(g, t, high, choice) {
 export function drawLesson(g, a) {
   rect(g, 'rgba(12,11,18,0.4)', 0, 0, VW, VH);
   const w = 344, x = Math.round((VW - w) / 2);
-  const h = 54 + a.lines.length * 11, y = 30;
+  // A lesson can have a subtitle: a second, smaller line under the title.
+  const sub = a.lesson.subtitle, drop = sub ? 14 : 0;
+  const h = 54 + drop + a.lines.length * 11, y = sub ? 24 : 30;
   panel(g, x, y, w, h);
 
   // A lesson can supply its own corner tag, badge and prompt (the bonus level's card does).
-  const tag = a.lesson.tag || `LESSON ${a.number} OF ${a.total}`;
-  drawText(g, tag, x + 10, y + 7, DIM, { font: 'small' });
+  const tag = a.lesson.tag ?? `LESSON ${a.number} OF ${a.total}`;
+  if (tag) drawText(g, tag, x + 10, y + 7, DIM, { font: 'small' });
   const badge = a.lesson.badge || 'NEW', bw = textWidth(badge, { font: 'small' }) + 7;
   rect(g, '#2fa39a', x + w - bw - 9, y + 5, bw, 9);
   drawText(g, badge, x + w - bw - 6, y + 7, '#eafffb', { font: 'small' });
   bigText(g, a.lesson.title, Math.round((VW - textWidth(a.lesson.title, { scale: 2 })) / 2), y + 13, 2, '#fbf1d0', '#e6c88a');
+  if (sub) {
+    const sw = textWidth(sub);
+    rect(g, '#2fa39a', Math.round((VW - sw) / 2) - 5, y + 31, sw + 10, 11);
+    drawText(g, sub, VW / 2, y + 33, '#eafffb', { align: 'center' });
+  }
 
-  a.lines.forEach((line, i) => drawText(g, line, VW / 2, y + 35 + i * 11, TEXT, { align: 'center' }));
+  a.lines.forEach((line, i) => drawText(g, line, VW / 2, y + 35 + drop + i * 11, TEXT, { align: 'center' }));
 
   // The card stays up until Enter is pressed.
   if (blink(a.t)) drawText(g, a.lesson.prompt || 'PRESS ENTER TO CONTINUE', VW / 2, y + h - 12, GOLD, { align: 'center' });
@@ -144,7 +151,7 @@ export function drawPause(g, t, what) {
 }
 
 // The level name, shown for a moment when a level starts. `head` is the big
-// line ('LEVEL 3', 'BONUS LEVEL'), `name` the line under it.
+// line ('LEVEL 3', 'BONUS ROUND'), `name` the line under it.
 export function drawLevelBanner(g, head, name, t) {
   const fade = t < 0.15 ? t / 0.15 : 1;
   const w = Math.round(230 * fade), x = Math.round((VW - w) / 2);
@@ -175,7 +182,7 @@ export function drawScorecard(g, s, t, info) {
     cleared: `LEVEL ${info.level} CLEARED`,
     failed: `LEVEL ${info.level} NOT CLEARED`,
     final: 'ALL LEVELS CLEARED',
-    bonus: 'BONUS COMPLETE',
+    bonus: 'BONUS ROUND COMPLETE',
   }[info.mode];
   bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 8, 2,
     failed ? '#ffd0c8' : '#fbf1d0', failed ? '#f08a78' : '#e6c88a', failed ? '#3a1410' : '#2a1a10');
@@ -248,13 +255,13 @@ export function drawScorecard(g, s, t, info) {
     // Whether this level opened its bonus level, and what it takes if it did not.
     if (info.mode === 'cleared') {
       const line = info.bonusName
-        ? `BONUS LEVEL UNLOCKED: ${info.bonusName}`
-        : `SCORE ${CONFIG.bonus.unlockScore} ON A LEVEL TO UNLOCK ITS BONUS LEVEL`;
+        ? `UNLOCKED: ${info.bonusName}`
+        : `SCORE ${CONFIG.bonus.unlockScore} ON A LEVEL TO UNLOCK ITS BONUS ROUND`;
       drawText(g, line, VW / 2, py + ph - 34, info.bonusName ? '#8ff0a0' : DIM, { align: 'center', font: 'small' });
     }
     const prompt = {
       tutorial: `ENTER: START ${info.nextName}`,
-      cleared: info.bonusName ? `ENTER: PLAY ${info.bonusName}` : `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
+      cleared: info.bonusName ? 'ENTER: PLAY THE BONUS ROUND' : `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
       bonus: `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
       failed: `ENTER: TRY LEVEL ${info.level} AGAIN`,
       final: 'ENTER: BACK TO THE TITLE SCREEN',

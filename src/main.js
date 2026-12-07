@@ -254,10 +254,10 @@ function render() {
   // The level name, unless the level opens with its own explanation card.
   const opensWithCard = session.world.lessons.length > 0;
   if (screen === 'play' && (session.run.level || session.bonus) && !opensWithCard && session.time < CONFIG.levels.bannerSeconds) {
-    drawLevelBanner(g, session.bonus ? 'BONUS LEVEL' : `LEVEL ${session.run.level}`, session.route.name, session.time);
+    drawLevelBanner(g, session.bonus ? 'BONUS ROUND' : `LEVEL ${session.run.level}`, session.route.name, session.time);
   }
   if (screen === 'paused') {
-    drawPause(g, screenTime, session.route.tutorial ? 'THE TUTORIAL' : session.bonus ? 'THE BONUS LEVEL' : `LEVEL ${run.level}`);
+    drawPause(g, screenTime, session.route.tutorial ? 'THE TUTORIAL' : session.bonus ? 'THE BONUS ROUND' : `LEVEL ${run.level}`);
   }
   if (screen === 'score') {
     const shown = drawScorecard(g, session, screenTime, card);

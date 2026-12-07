@@ -5,8 +5,8 @@ import mapleHeights from './maple-heights.js';
 import beachTown from './beach-town.js';
 import christmasVillage from './christmas-village.js';
 import rookieRow from './rookie-row.js';
-import angryFantasy from './angry-fantasy.js';
-import angryFantasy2 from './angry-fantasy-2.js';
+import windowBreak from './daydream-window-break.js';
+import bombSquad from './daydream-bomb-squad.js';
 
 export const TERRITORIES = [mapleHeights, beachTown, christmasVillage];
 
@@ -14,7 +14,7 @@ export const TERRITORIES = [mapleHeights, beachTown, christmasVillage];
 // high enough score. The first bonus slot (after level 1) uses the first entry,
 // the second slot the second, and so on, going round the list again when it
 // runs out (so with two entries they alternate).
-export const BONUSES = [angryFantasy, angryFantasy2];
+export const BONUSES = [windowBreak, bombSquad];
 
 // The optional tutorial level offered on the title screen.
 export const TUTORIAL = rookieRow;

@@ -1,4 +1,6 @@
-// Bonus level: Angry Fantasy Bonus 2.
+// Bonus round: Daydream Bonus Round: Bomb Squad.
+//
+// The bonus rounds are the driver's daydreams, not things he does.
 //
 // Like the first bonus level this is not a street of its own: it is built from
 // the houses of the territory just cleared (see game/bonus.js). Its rules are
@@ -16,18 +18,21 @@
 //           damage done along the street.
 // houses    how many houses the street has
 // packages  how many grenades the player gets
-// card      the explanation shown before the level starts; the game waits on it
+// name      the full name, used on the scorecards
+// card      the explanation shown before the level starts (title and subtitle
+//           are the name split over two lines); the game waits on it
 //           for Enter or Space. {packages} is the number above; the other
 //           {names} are taken from CONFIG.demolition.
 
 export default {
-  id: 'angry-fantasy-2',
-  name: 'ANGRY FANTASY BONUS 2',
+  id: 'daydream-bomb-squad',
+  name: 'DAYDREAM BONUS ROUND: BOMB SQUAD',
   kind: 'grenades',
   houses: 15,
   packages: 30,
   card: {
-    title: 'ANGRY FANTASY BONUS 2',
+    title: 'DAYDREAM BONUS ROUND',
+    subtitle: 'BOMB SQUAD',
     text: [
       'THROW GRENADES TO BLOW UP AS MUCH AS YOU CAN.',
       'HOLD SPACE FOR POWER. WHILE HOLDING, UP AND DOWN TILT.',

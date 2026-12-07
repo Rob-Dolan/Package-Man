@@ -165,7 +165,7 @@ export const CONFIG = {
     residentGiveUp: 420,     // a resident this far behind the van gives up
   },
 
-  // The grenade bonus level (Angry Fantasy Bonus 2).
+  // The grenade bonus round (Daydream Bonus Round: Bomb Squad).
   demolition: {
     // The throw. Space sets the speed, Up and Down set the tilt.
     minSpeed: 150,           // a tap

@@ -1,4 +1,4 @@
-// The grenade bonus level (Angry Fantasy Bonus 2): throwing, flight, where a
+// The grenade bonus round (Daydream Bonus Round: Bomb Squad): throwing, flight, where a
 // grenade lands on a house, the damage it does and what that scores.
 //
 // A house is a solid block under its roof. A grenade explodes on the first
