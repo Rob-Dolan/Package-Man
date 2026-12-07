@@ -1,12 +1,34 @@
 // All sound is synthesized with the Web Audio API: no audio files.
 // Nothing is created until start() is called from the first key press.
+//
+// How it is wired:
+//   songs -> pause filter -> pause level -> duck (drops under jingles) -+
+//   jingles ------------------------------------------------------------+-> music volume -+
+//   sound effects and the van's engine --------------------> effects volume -------------+-> master
+// The two volumes are the pause menu's sliders; M mutes the master.
 
 import { CONFIG } from '../config.js';
-import { createMusic } from './music.js';
+import { createSequencer } from './sequencer.js';
+
+const VOLUME_KEY = CONFIG.storageKey + '.audio';
+
+function loadVolumes() {
+  const A = CONFIG.audio, clampStep = (v, d) => (Number.isInteger(v) && v >= 0 && v <= A.volumeSteps ? v : d);
+  try {
+    const data = JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}');
+    return { music: clampStep(data.music, A.musicDefault), sfx: clampStep(data.sfx, A.sfxDefault) };
+  } catch { return { music: A.musicDefault, sfx: A.sfxDefault }; }
+}
 
 export function createAudio() {
+  const A = CONFIG.audio, M = CONFIG.music;
   let ctx = null, master = null, sfxBus = null, musicBus = null, noiseBuffer = null;
-  let engine = null, music = null, muted = false;
+  let pauseFilter = null, pauseGain = null, duck = null;
+  let engine = null, seq = null, muted = false, paused = false;
+  const volume = loadVolumes();                  // slider notches, 0..A.volumeSteps
+  let wanted = null;                             // the song asked for before sound was allowed to start
+  let wantedReact = {};
+  const busLevel = (kind) => A[kind] * volume[kind] / A.volumeSteps;
 
   function start() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -14,14 +36,27 @@ export function createAudio() {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : CONFIG.audio.master;
+    master.gain.value = muted ? 0 : A.master;
     master.connect(ctx.destination);
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = CONFIG.audio.sfx;
+    sfxBus.gain.value = busLevel('sfx');
     sfxBus.connect(master);
     musicBus = ctx.createGain();
-    musicBus.gain.value = CONFIG.audio.music;
+    musicBus.gain.value = busLevel('music');
     musicBus.connect(master);
+
+    // The songs' path: a low-pass filter and level for the pause screen, then
+    // the duck that drops them under a jingle. Jingles skip all three.
+    duck = ctx.createGain();
+    duck.connect(musicBus);
+    pauseGain = ctx.createGain();
+    pauseGain.gain.value = paused ? M.pause.level : 1;
+    pauseGain.connect(duck);
+    pauseFilter = ctx.createBiquadFilter();
+    pauseFilter.type = 'lowpass';
+    pauseFilter.Q.value = M.pause.q;
+    pauseFilter.frequency.value = paused ? M.pause.cutoff : M.openCutoff;
+    pauseFilter.connect(pauseGain);
 
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -43,8 +78,17 @@ export function createAudio() {
     sub.start();
     engine = { osc, sub, filter, gain };
 
-    music = createMusic(ctx, musicBus, noiseBuffer);
-    music.start();
+    seq = createSequencer(ctx, pauseFilter, musicBus, noiseBuffer);
+    seq.setReact(wantedReact);
+    if (wanted) seq.play(wanted);
+  }
+
+  // Drop the songs under a jingle that lasts `seconds`, then bring them back.
+  function duckFor(seconds) {
+    const t = ctx.currentTime, D = M.duck;
+    duck.gain.cancelScheduledValues(t);
+    duck.gain.setTargetAtTime(D.level, t, D.attack / 3);
+    duck.gain.setTargetAtTime(1, t + seconds, D.release / 3);
   }
 
   // --- building blocks ------------------------------------------------------
@@ -261,6 +305,28 @@ export function createAudio() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },
     ui() { tone(880, 0.06, { vol: 0.1 }); tone(1174.66, 0.08, { vol: 0.1, delay: 0.05 }); },
+    // --- interface: one sound each for moving, confirming, going back, pausing and resuming ---
+    uiMove() { tone(1318.51, 0.035, { type: 'triangle', vol: 0.11 }); },
+    uiConfirm() {                                  // two notes up, bright
+      tone(880, 0.07, { vol: 0.1 });
+      tone(1318.51, 0.13, { vol: 0.1, delay: 0.06 });
+      tone(1760, 0.1, { type: 'triangle', vol: 0.06, delay: 0.06 });
+    },
+    uiBack() {                                     // two notes down, soft
+      tone(783.99, 0.07, { type: 'triangle', vol: 0.13 });
+      tone(523.25, 0.14, { type: 'triangle', vol: 0.13, delay: 0.07 });
+    },
+    uiPause() {                                    // three notes sinking, with a breath of noise
+      [783.99, 587.33, 392].forEach((f, k) => tone(f, 0.1, { type: 'triangle', vol: 0.13, delay: k * 0.07 }));
+      noise(0.2, { freq: 2400, slideTo: 300, vol: 0.05 });
+    },
+    uiResume() {                                   // the same three, rising
+      [392, 587.33, 783.99].forEach((f, k) => tone(f, 0.1, { type: 'triangle', vol: 0.13, delay: k * 0.07 }));
+      noise(0.2, { freq: 300, slideTo: 2400, vol: 0.05 });
+    },
+    uiSlider(e) {                                  // a volume slider notch: higher is higher
+      tone(392 * Math.pow(2, (e.level ?? 0) / CONFIG.audio.volumeSteps), 0.07, { type: 'square', vol: 0.09 });
+    },
     tick() { tone(1318.51, 0.03, { vol: 0.05 }); },
     reminder() {                                   // the window round's nudge: three quick pips
       for (let k = 0; k < 3; k++) tone(k === 2 ? 1174.66 : 880, 0.09, { vol: 0.1, delay: k * 0.11 });
@@ -294,7 +360,7 @@ export function createAudio() {
     get muted() { return muted; },
     toggleMute() {
       muted = !muted;
-      if (ctx) master.gain.setTargetAtTime(muted ? 0 : CONFIG.audio.master, ctx.currentTime, 0.02);
+      if (ctx) master.gain.setTargetAtTime(muted ? 0 : A.master, ctx.currentTime, 0.02);
       return muted;
     },
     sfx(event) {
@@ -313,8 +379,53 @@ export function createAudio() {
       const vol = stalled ? (Math.sin(t * 23) > 0 ? 0.5 : 0.1) : 0.55 + Math.min(0.45, speed / 300);
       engine.gain.gain.setTargetAtTime(CONFIG.audio.engine * vol, t, 0.04);
     },
-    setMusicLevel(level) {
-      if (ctx) musicBus.gain.setTargetAtTime(CONFIG.audio.music * level, ctx.currentTime, 0.15);
+    // --- music ---
+    // Fade over to a song (see sequencer.play). Asked for before sound has
+    // started, it begins with the first key press.
+    music(id, opts) {
+      wanted = id;
+      if (seq) seq.play(id, opts);
+    },
+    stopMusic() {
+      wanted = null;
+      if (seq) seq.stop();
+    },
+    // Play a jingle over the music, which drops down under it. Returns its length in seconds.
+    jingle(id) {
+      if (!seq) return 0;
+      const seconds = seq.jingle(id);
+      if (seconds) duckFor(seconds);
+      return seconds;
+    },
+    // Into a bonus round: the harp swirl, with the bonus song arriving under its last notes.
+    bonusIntro(id) {
+      const seconds = this.jingle('bonusSwirl');
+      this.music(id, { delay: Math.max(0, seconds - M.bonusLeadIn), restart: true });
+    },
+    // How the music reacts to play: { layer, onFoot, fast }, any of them.
+    react(next) {
+      wantedReact = { ...wantedReact, ...next };
+      if (seq) seq.setReact(next);
+    },
+    get reacting() { return seq ? seq.react : { layer: false, onFoot: false, fast: false, ...wantedReact }; },
+    // Paused: the song carries on, muffled and quieter.
+    setPaused(on) {
+      if (on === paused) return;
+      paused = on;
+      if (!ctx) return;
+      const t = ctx.currentTime, P = M.pause;
+      pauseFilter.frequency.setTargetAtTime(on ? P.cutoff : M.openCutoff, t, P.fade / 3);
+      pauseGain.gain.setTargetAtTime(on ? P.level : 1, t, P.fade / 3);
+    },
+    get playing() { return seq ? seq.playing : null; },
+    get songs() { return seq ? seq.songs : []; },
+    // --- the two volume sliders (notches, 0..CONFIG.audio.volumeSteps), saved between visits ---
+    volume(kind) { return volume[kind]; },
+    setVolume(kind, notches) {
+      volume[kind] = Math.max(0, Math.min(A.volumeSteps, Math.round(notches)));
+      try { localStorage.setItem(VOLUME_KEY, JSON.stringify(volume)); } catch { /* storage unavailable */ }
+      if (ctx) (kind === 'music' ? musicBus : sfxBus).gain.setTargetAtTime(busLevel(kind), ctx.currentTime, 0.02);
+      return volume[kind];
     },
   };
 }

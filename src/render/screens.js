@@ -59,6 +59,7 @@ const BIG_BOX = [
 export const TITLE_CHOICES = [
   { id: 'tutorial', label: 'OPTIONAL TUTORIAL LEVEL -- FIRST TIMERS' },
   { id: 'skip', label: "SKIP TUTORIAL -- I'M NO ROOKIE" },
+  { id: 'soundtest', label: 'SOUND TEST' },
 ];
 
 // choice: index into TITLE_CHOICES of the highlighted line.
@@ -82,7 +83,7 @@ export function drawTitle(g, t, high, choice) {
   drawText(g, 'PORCH-PERFECT DELIVERY, ONE STREET AT A TIME', VW / 2, 84, '#d8d0ea', { align: 'center', font: 'small' });
 
   TITLE_CHOICES.forEach((c, i) => {
-    const y = 114 + i * 17, picked = i === choice;
+    const y = 110 + i * 16, picked = i === choice;
     const w = textWidth(c.label), bw = 258, bx = Math.round((VW - bw) / 2);
     rect(g, picked ? 'rgba(21,19,29,0.95)' : 'rgba(21,19,29,0.7)', bx, y - 4, bw, 15);
     if (picked) {
@@ -97,13 +98,13 @@ export function drawTitle(g, t, high, choice) {
     }
     drawText(g, c.label, Math.round((VW - w) / 2), y, picked ? '#fff6c0' : DIM);
   });
-  drawText(g, 'ENTER: START', VW / 2, 150, '#d8d0ea', { align: 'center', font: 'small', outline: DARK });
+  drawText(g, 'UP / DOWN: CHOOSE   ENTER: START', VW / 2, 158, '#d8d0ea', { align: 'center', font: 'small', outline: DARK });
 
   if (high > 0) {
     const label = `HIGH SCORE ${formatScore(high)}`;
     const w = textWidth(label);
-    rect(g, 'rgba(21,19,29,0.85)', VW / 2 - w / 2 - 6, 163, w + 12, 13);
-    drawText(g, label, VW / 2, 166, '#8ff0a0', { align: 'center' });
+    rect(g, 'rgba(21,19,29,0.85)', VW / 2 - w / 2 - 6, 169, w + 12, 13);
+    drawText(g, label, VW / 2, 172, '#8ff0a0', { align: 'center' });
   }
   const foot = 'ARROWS: DRIVE   SPACE: THROW   P: PARK   ESC: PAUSE   M: MUTE';
   const fw = textWidth(foot, { font: 'small' });
@@ -139,15 +140,100 @@ export function drawLesson(g, a) {
   if (blink(a.t)) drawText(g, a.lesson.prompt || 'PRESS ENTER TO CONTINUE', VW / 2, y + h - 12, GOLD, { align: 'center' });
 }
 
+// The pause menu's two volume sliders, top to bottom.
+export const PAUSE_SLIDERS = [
+  { kind: 'music', label: 'MUSIC' },
+  { kind: 'sfx', label: 'SOUND FX' },
+];
+
 // `what` names the thing R would restart ('LEVEL 3', 'THE TUTORIAL', ...).
-export function drawPause(g, t, what) {
+// vol: { row, music, sfx }: the highlighted slider and both settings, in notches.
+export function drawPause(g, t, what, vol) {
   rect(g, 'rgba(12,11,18,0.6)', 0, 0, VW, VH);
-  panel(g, VW / 2 - 100, 56, 200, 100);
-  bigText(g, 'PAUSED', Math.round((VW - textWidth('PAUSED', { scale: 3 })) / 2), 66, 3, '#fbf1d0', '#e6c88a');
-  if (blink(t)) drawText(g, 'ESC: RESUME', VW / 2, 100, GOLD, { align: 'center' });
-  drawText(g, `R: RESTART ${what}`, VW / 2, 114, TEXT, { align: 'center' });
-  drawText(g, 'ARROWS: DRIVE   SPACE: THROW   P: PARK', VW / 2, 132, DIM, { align: 'center', font: 'small' });
-  drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, 142, DIM, { align: 'center', font: 'small' });
+  const px = VW / 2 - 112, pw = 224, py = 36;
+  panel(g, px, py, pw, 142);
+  bigText(g, 'PAUSED', Math.round((VW - textWidth('PAUSED', { scale: 3 })) / 2), py + 9, 3, '#fbf1d0', '#e6c88a');
+  if (blink(t)) drawText(g, 'ESC: RESUME', VW / 2, py + 39, GOLD, { align: 'center' });
+  drawText(g, `R: RESTART ${what}`, VW / 2, py + 51, TEXT, { align: 'center' });
+
+  rect(g, EDGE, px + 12, py + 63, pw - 24, 1);
+  const steps = CONFIG.audio.volumeSteps;
+  PAUSE_SLIDERS.forEach((slider, i) => {
+    const y = py + 69 + i * 13, picked = i === vol.row, level = vol[slider.kind];
+    if (picked) {
+      rect(g, 'rgba(255,227,106,0.12)', px + 8, y - 3, pw - 16, 13);
+      drawText(g, '>', px + 12, y, GOLD);
+    }
+    drawText(g, slider.label, px + 22, y, picked ? '#fff6c0' : TEXT);
+    const bx = px + 84;
+    for (let k = 0; k < steps; k++) rect(g, k < level ? (picked ? GOLD : '#7fe6d8') : '#34303f', bx + k * 10, y, 8, 7);
+    drawText(g, level === 0 ? 'OFF' : String(level), px + pw - 14, y, picked ? '#fff6c0' : DIM, { align: 'right' });
+  });
+  drawText(g, 'UP / DOWN: CHOOSE   LEFT / RIGHT: VOLUME', VW / 2, py + 98, '#b8b2cc', { align: 'center', font: 'small' });
+  rect(g, EDGE, px + 12, py + 108, pw - 24, 1);
+
+  drawText(g, 'IN PLAY   ARROWS: DRIVE   SPACE: THROW   P: PARK', VW / 2, py + 114, DIM, { align: 'center', font: 'small' });
+  drawText(g, 'ENTER: QUIT TO TITLE   M: MUTE', VW / 2, py + 126, DIM, { align: 'center', font: 'small' });
+}
+
+// The sound test: every song, jingle and interface sound, and the switches
+// for how the music reacts to play. test: { items, at } from soundtest.js.
+export function drawSoundTest(g, t, test, audio) {
+  rect(g, 'rgba(12,11,18,0.9)', 0, 0, VW, VH);
+  bigText(g, 'SOUND TEST', 10, 5, 2, '#fbf1d0', '#e6c88a');
+  drawText(g, 'ARROWS: CHOOSE   ENTER: PLAY   ESC: BACK   M: MUTE', VW - 10, 10, DIM, { align: 'right', font: 'small' });
+  rect(g, EDGE, 0, 22, VW, 1);
+
+  const playing = audio.playing;
+  const columns = [{ x: 8, w: 180 }, { x: 196, w: 180 }];
+  const y = [26, 26];
+  let group = [null, null];
+  test.items.forEach((item, index) => {
+    const c = item.column, col = columns[c], picked = index === test.at;
+    if (item.group !== group[c]) {               // a heading above each group
+      group[c] = item.group;
+      if (y[c] > 26) y[c] += 3;
+      drawText(g, item.group, col.x, y[c], '#7fe6d8', { font: 'small' });
+      rect(g, '#2a4a52', col.x + textWidth(item.group, { font: 'small' }) + 4, y[c] + 2, col.w - textWidth(item.group, { font: 'small' }) - 4, 1);
+      y[c] += 8;
+    }
+    const tall = item.kind === 'song';           // songs get a second line saying where they play
+    const h = tall ? 15 : 10;
+    const live = item.kind === 'song' && playing && playing.id === item.id;
+    if (picked) {
+      rect(g, 'rgba(255,227,106,0.14)', col.x, y[c] - 2, col.w, h);
+      rect(g, GOLD, col.x, y[c] - 2, 1, h);
+      if (blink(t, 3)) drawText(g, '>', col.x + 3, y[c], GOLD);
+    }
+    drawText(g, item.label, col.x + 11, y[c], live ? '#8ff0a0' : picked ? '#fff6c0' : TEXT);
+    if (tall) drawText(g, item.note, col.x + 11, y[c] + 8, DIM, { font: 'small' });
+    else if (item.note) drawText(g, item.note, col.x + col.w - 3, y[c] + 2, DIM, { align: 'right', font: 'small' });
+    if (live) drawText(g, 'PLAYING', col.x + col.w - 3, y[c] + 2, '#8ff0a0', { align: 'right', font: 'small' });
+    if (item.kind === 'switch') {
+      const on = item.on(audio);
+      rect(g, on ? '#2fa39a' : '#34303f', col.x + col.w - 25, y[c] - 1, 22, 9);
+      drawText(g, on ? 'ON' : 'OFF', col.x + col.w - 14, y[c] + 1, on ? '#eafffb' : DIM, { align: 'center', font: 'small' });
+    }
+    y[c] += h;
+  });
+
+  // What is playing now: name, key, tempo, and where in the song it is.
+  rect(g, 'rgba(21,19,29,0.95)', 0, VH - 24, VW, 24);
+  rect(g, EDGE, 0, VH - 24, VW, 1);
+  if (!audio.started) {
+    if (blink(t)) drawText(g, 'PRESS A KEY TO START THE SOUND', VW / 2, VH - 15, GOLD, { align: 'center' });
+  } else if (playing) {
+    drawText(g, 'NOW PLAYING', 8, VH - 20, '#7fe6d8', { font: 'small' });
+    drawText(g, playing.name, 8, VH - 12, '#8ff0a0');
+    const info = `${playing.key}   ${playing.tempo} BPM   SECTION ${playing.section}   BAR ${playing.bar} OF ${playing.bars}`;
+    drawText(g, info, VW - 34, VH - 20, DIM, { align: 'right', font: 'small' });
+    for (let k = 0; k < 4; k++) rect(g, k + 1 === playing.beat ? GOLD : '#34303f', VW - 28 + k * 6, VH - 21, 4, 5);
+    const bw = VW - 16 - textWidth(playing.name) - 14, bx = VW - 8 - bw;
+    rect(g, '#34303f', bx, VH - 9, bw, 3);
+    rect(g, '#8ff0a0', bx, VH - 9, Math.round(bw * (playing.bar - 1 + (playing.beat - 1) / 4) / playing.bars), 3);
+  } else {
+    drawText(g, 'NOTHING PLAYING - CHOOSE A SONG AND PRESS ENTER', VW / 2, VH - 15, DIM, { align: 'center' });
+  }
 }
 
 // The level name, shown for a moment when a level starts. `head` is the big

@@ -41,7 +41,7 @@ press. The high score is kept in the browser's localStorage.
 
 ## Starting a game
 
-The title screen offers two choices (Up/Down to choose, Enter to start):
+The title screen offers three choices (Up/Down to choose, Enter to start):
 
 - **Optional Tutorial Level -- First Timers** plays Rookie Row, a practice
   street that starts with nothing but driving and adds one feature at a time:
@@ -51,6 +51,8 @@ The title screen offers two choices (Up/Down to choose, Enter to start):
   Once a feature is on it stays on, so the last stretch is the full game. The
   tutorial score is not saved; its scorecard leads into level 1.
 - **Skip Tutorial -- I'm No Rookie** starts level 1 straight away.
+- **Sound Test** opens a screen where every song, jingle and interface sound
+  can be played (see Music and sound below).
 
 The tutorial is highlighted by default until a route has been finished once.
 
@@ -188,13 +190,82 @@ unlimited, with about 0.4 seconds between throws.
 | P | Park and get out with the package | |
 | Esc | Pause | Pause |
 | R (while paused) | Restart the current level | Restart the current level |
-| M | Mute | Mute |
+| Arrows (while paused) | Up/Down picks the music or sound-effects slider, Left/Right changes it | Same |
+| M | Mute everything | Mute everything |
 
 Restarting drops the points from the attempt in progress and keeps what you
 banked on earlier levels. It works on the tutorial and bonus rounds too.
 
 With neither Up nor Down held the van keeps a steady slow pace. It never
 reverses. On foot, walk back into the van to drive on.
+
+## Music and sound
+
+Everything you hear is generated in code with the Web Audio API. There are no
+audio files, and every tune is original.
+
+**Songs.** Each screen and each town has its own track, and changing screen
+fades from one to the next over half a second.
+
+| Track | Where it plays | Style |
+| --- | --- | --- |
+| Front Porch Overture | title screen | bright pulse-lead march, bells in the middle |
+| First Day | Rookie Row (the tutorial) | music box, soft organ, shaker |
+| Tally Up | scorecard | laid-back swing, walking bass |
+| Porch Run | level 1, Maple Heights | upbeat pulse lead over arpeggios |
+| Sandbar Shuffle | level 2, Beach Town | surf: twangy guitar with echo, tom-heavy beat |
+| Snowfall Lane | level 3, Christmas Village | lilting 12/8, sleigh bells, bell lead |
+| Barnyard Breakdown | level 4, Farm Country | hoedown: fiddle, banjo, boom-chick bass |
+| Daydream | every bonus round | whistle and bell arpeggios with echo, bouncy |
+
+**Jingles.** Level start, level complete, level not cleared, and a harp swirl
+that leads into the bonus song. The music drops down under each one.
+
+**Music that reacts.** A streak of 3 or more fades in an extra melodic layer,
+which fades out when the streak breaks. The last three packages of a route play
+8% faster. While the driver is on foot only bass and drums play. Pausing keeps
+the song going, muffled and quieter.
+
+**Interface sounds.** Moving between options, confirming, going back, pausing,
+resuming and the volume sliders each have their own sound.
+
+**Volume.** The pause menu has a music slider and a sound-effects slider. They
+are remembered between visits. M mutes everything.
+
+**Sound Test.** From the title screen. Up/Down moves within a column,
+Left/Right changes column, Enter plays the highlighted item, Esc goes back.
+The switches under Music Reactions turn the streak layer, the final-stretch
+tempo and the on-foot mix on and off for whichever song is playing. The strip
+along the bottom shows the song's key, tempo, section and bar.
+
+### How the music is built
+
+- `src/audio/sequencer.js` schedules notes a fifth of a second ahead on the
+  Web Audio clock, so timing does not depend on the frame rate.
+- `src/audio/instruments.js` holds the instruments (pulse and triangle leads,
+  filtered saws, bells, plucks) and the noise-based drum kit. Every note has an
+  envelope that starts and ends at silence.
+- `src/audio/songs/` has one file per song. A song is data: tempo, key, and
+  bar-by-bar patterns for lead, harmony, bass and drums, plus the extra layer
+  for streaks. Notes are written as scale degrees, so changing a song's `key`
+  transposes it. The notation is described at the top of
+  `src/audio/notation.js`.
+- A route names its song with a `music` field.
+
+### Tuning the music
+
+All in the `music` section of `src/config.js`:
+
+- **Too fast or too slow:** `music.songs.<song>.tempo` (beats per minute).
+- **Too busy:** lower `music.songs.<song>.mix.harmony` or `.mix.drums`
+  (1 is as written, 0 is silent). `.mix.lead`, `.mix.bass` and `.mix.layer`
+  work the same way.
+- **Too quiet or too loud:** `music.songs.<song>.volume` for one song, or
+  `audio.music` for all music against the sound effects (`audio.sfx`).
+- Jingles: `music.jingles.<jingle>.tempo` and `.volume`.
+- Also there: the crossfade time, how far the music ducks under a jingle, the
+  pause filter and level, the streak length that brings in the layer and its
+  fade time, and the final-stretch tempo.
 
 ## Rules in brief
 
@@ -302,7 +373,10 @@ src/game/             simulation: world, van, packages, deliveries, foot, traffi
                       ball bonus round), pirates (the thief bonus round)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
-src/audio/            sound effects and music
+src/audio/            audio.js (sound effects, volumes, wiring), sequencer.js,
+                      instruments.js, notation.js
+src/audio/songs/      one file per song, jingles.js, drums.js (drum patterns)
+src/soundtest.js      the sound test screen's list
 ```
 
 Each sprite has its own draw function in `src/render/sprites/`, so any of them

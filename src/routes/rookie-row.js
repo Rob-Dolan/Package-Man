@@ -31,6 +31,7 @@ const SHORT = { lot: 130, body: 88 };
 export default {
   id: 'rookie-row',
   name: 'ROOKIE ROW',
+  music: 'tutorial',            // the song played here (see src/audio/songs/)
   tutorial: true,
   seed: 7741,
   features: { throw: false, streak: false, park: false, timer: false },

@@ -28,6 +28,7 @@ const house = (wall, roof, door, more = {}) => ({
 export default {
   id: 'christmas-village',
   name: 'CHRISTMAS VILLAGE',
+  music: 'christmas-village',            // the song played here (see src/audio/songs/)
   theme: 'snow',
   seed: 122512,
   intro: 'ICE MAKES THE VAN SLIDE - SNOWBANKS SWALLOW PACKAGES - MIND THE CAROLERS',

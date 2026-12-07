@@ -33,6 +33,7 @@ function open(s, lesson) {
 function close(s) {
   const { lesson } = s.tutor.active;
   s.tutor.active = null;
+  s.events.push({ type: 'uiConfirm' });
   for (const name of lesson.enable || []) {
     if (s.features[name]) continue;
     s.features[name] = true;

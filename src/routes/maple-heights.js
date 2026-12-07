@@ -34,6 +34,7 @@
 export default {
   id: 'maple-heights',
   name: 'MAPLE HEIGHTS',
+  music: 'maple-heights',            // the song played here (see src/audio/songs/)
   seed: 20417,
   houses: [
     /* 0 */ { wall: '#ead9b0', roof: 'gableSide', roofColor: '#8c4038', door: '#7b2d26', accent: '#5d7f5a',

@@ -26,6 +26,7 @@ const cottage = (wall, roof, roofColor, door, more = {}) => ({
 export default {
   id: 'beach-town',
   name: 'BEACH TOWN',
+  music: 'beach-town',            // the song played here (see src/audio/songs/)
   theme: 'beach',
   seed: 63015,
   intro: 'SAND SLOWS THE VAN - SURFERS CROSS - SEAGULLS STEAL OFF THE LAWN',

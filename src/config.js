@@ -306,11 +306,54 @@ export const CONFIG = {
     minSeconds: 0.6,         // Enter is ignored for this long, so a card is never skipped by accident
   },
 
+  // Overall levels. The music and sound-effect levels are what the pause menu's
+  // sliders give when they are all the way up.
   audio: {
     master: 0.7,
-    music: 0.32,
-    sfx: 0.9,
+    music: 0.4,
+    sfx: 1.1,
     engine: 0.16,
+    volumeSteps: 10,         // notches on each slider
+    musicDefault: 8,         // where the sliders start, in notches
+    sfxDefault: 8,
+  },
+
+  // The music. Songs are data in src/audio/songs/; what is tuned here is how
+  // fast and how loud each one plays and how the music reacts to the game.
+  music: {
+    lookahead: 0.2,          // seconds of notes kept scheduled ahead on the audio clock
+    tick: 0.025,             // how often the scheduler tops them up
+    crossfade: 0.5,          // seconds to fade from one screen's track to the next
+    // Per song: tempo in beats per minute, overall volume, and the level of each
+    // part (1 = as written). Turn harmony or drums down if a song feels busy.
+    songs: {
+      title: { tempo: 126, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      tutorial: { tempo: 100, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      scorecard: { tempo: 96, volume: 0.9, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      'maple-heights': { tempo: 134, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      'beach-town': { tempo: 160, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      'christmas-village': { tempo: 104, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      'farm-country': { tempo: 126, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      bonus: { tempo: 108, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+    },
+    defaultTown: 'maple-heights',   // played on a level whose route names no song
+    // Short one-off tunes played over the music.
+    jingles: {
+      levelStart: { tempo: 150, volume: 1 },
+      levelComplete: { tempo: 150, volume: 1 },
+      levelFailed: { tempo: 104, volume: 1 },
+      bonusSwirl: { tempo: 210, volume: 1 },
+    },
+    duck: { level: 0.3, attack: 0.06, release: 0.5 },   // the music drops to this level under a jingle, then comes back
+    bonusLeadIn: 0.75,       // the bonus song starts this many seconds before the harp swirl ends
+    // Reactions to play.
+    streakAt: 3,             // a streak this long brings in the extra melodic layer
+    layerFade: 0.6,          // seconds for that layer to fade in or out
+    finalStretch: { packages: 3, tempoScale: 1.08 },    // the last few packages of a route play faster
+    onFootFade: 0.3,         // seconds for lead and harmony to drop out when the driver gets out
+    // Paused: the song keeps playing, muffled and quieter.
+    pause: { cutoff: 650, q: 0.7, level: 0.5, fade: 0.25 },
+    openCutoff: 20000,       // the same filter when not paused
   },
 
   // The scorecard at the end of a level or bonus round. Times are in seconds

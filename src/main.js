@@ -1,5 +1,5 @@
 // Boot, canvas scaling, the fixed-timestep main loop and the screen flow:
-// title (tutorial or skip) -> level (pause with Esc) -> scorecard -> next level.
+// title (tutorial, skip or sound test) -> level (pause with Esc) -> scorecard -> next level.
 // A run plays the levels in order. Clearing a level (every package scores)
 // banks its points and moves on; otherwise the same level is played again.
 // A level cleared with a high enough score is followed by a bonus level.
@@ -14,7 +14,8 @@ import { levelInfo, routeForLevel, levelCleared, levelCount } from './game/level
 import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
-import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, scorecardTimes, TITLE_CHOICES } from './render/screens.js';
+import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, drawSoundTest, scorecardTimes, TITLE_CHOICES, PAUSE_SLIDERS } from './render/screens.js';
+import { buildSoundTest, soundTestMove } from './soundtest.js';
 import { createAudio } from './audio/audio.js';
 
 const { width: VW, height: VH } = CONFIG.view;
@@ -51,13 +52,15 @@ const STEP = 1 / 60;
 const NO_INPUT = { held: () => false, pressed: () => false };
 const save = loadSave();
 
-let screen = 'title';                 // title | play | paused | score
+let screen = 'title';                 // title | play | paused | score | soundtest
 let choice = save.played ? 1 : 0;     // title menu line: first timers start on the tutorial
 let screenTime = 0;                   // seconds on the current screen
 let session = null;                   // the level being played
 let attract = newAttract();           // a driverless run behind the title screen
 let rowsShown = 0;
 let tally = { blip: 0, cheered: false, earned: false };      // the scorecard's sounds so far
+let pauseRow = 0;                     // the pause menu's highlighted slider
+const soundTest = buildSoundTest();   // the sound test screen's list, and where the cursor is
 
 // The run: which level is being played and the points banked from the levels
 // cleared so far. `card` describes the scorecard after a level ends.
@@ -70,10 +73,43 @@ function newAttract() {
   return s;
 }
 
+// --- music -----------------------------------------------------------------------
+const NO_REACTION = { layer: false, onFoot: false, fast: false };
+
+// The song for whatever is being played: the bonus song, or the one the route names.
+const trackFor = (s) => (s.bonus ? 'bonus' : s.route.music || CONFIG.music.defaultTown);
+
+// The music follows the game: an extra layer during a streak, lead and harmony
+// dropped while the driver is on foot, and a faster tempo for the last few packages.
+function musicReactions() {
+  const s = session, M = CONFIG.music;
+  const streak = s.bonus && s.bonus.kind === 'pirates' ? s.bonus.multiplier : s.streak;
+  const left = s.deliveries.filter((d) => d.status === 'pending').length;
+  audio.react({
+    layer: streak >= M.streakAt,
+    onFoot: s.mode === 'onFoot',
+    fast: !s.bonus && s.deliveries.length > M.finalStretch.packages && left <= M.finalStretch.packages,
+  });
+}
+
+// Change screen. Each screen has its own track, faded over to; the pause
+// screen keeps the level's song going, muffled.
 function go(next) {
   screen = next;
   screenTime = 0;
-  audio.setMusicLevel(next === 'paused' ? 0.35 : next === 'play' ? 1 : 0.8);
+  audio.setPaused(next === 'paused');
+  if (next === 'play' || next === 'paused') return;       // the level's own song (see the start functions)
+  audio.react(NO_REACTION);
+  if (next === 'title') audio.music('title');
+  else if (next === 'score') audio.music('scorecard');
+  else if (next === 'soundtest') audio.stopMusic();
+}
+
+// A level (or the tutorial) begins: its song, under the level-start jingle.
+function beginLevelMusic() {
+  audio.react(NO_REACTION);
+  audio.music(trackFor(session));
+  audio.jingle('levelStart');
 }
 
 function toTitle() {
@@ -85,6 +121,7 @@ function toTitle() {
 function startTutorial() {
   session = createSession(TUTORIAL);
   go('play');
+  beginLevelMusic();
 }
 
 function startLevel(number) {
@@ -92,6 +129,7 @@ function startLevel(number) {
   session = createSession(routeForLevel(TERRITORIES, number));
   session.run = { level: number, banked: run.banked };
   go('play');
+  beginLevelMusic();
 }
 
 // The bonus level earned by clearing `run.level`, built from that territory's houses.
@@ -100,6 +138,8 @@ function startBonus() {
   session = createSession(makeBonusRoute(def, levelInfo(TERRITORIES, run.level).territory, run.level));
   session.run = { level: 0, banked: run.banked };
   go('play');
+  audio.react(NO_REACTION);
+  audio.bonusIntro(trackFor(session));       // a harp swirl leads into the bonus song
 }
 
 // Start whatever is being played over again (R on the pause screen). Points
@@ -179,6 +219,7 @@ function finishRoute() {
   rowsShown = 0;
   tally = { blip: 0, cheered: false, earned: false };
   go('score');
+  audio.jingle(card.mode === 'failed' ? 'levelFailed' : 'levelComplete');
 }
 
 // Enter on the scorecard.
@@ -222,44 +263,71 @@ function step() {
     updateSession(attract, NO_INPUT, STEP);
     attract.events.length = 0;
     if (attract.mode !== 'driving') attract = newAttract();
-    if (input.pressed('ArrowUp') || input.pressed('ArrowDown')) {
-      choice = (choice + 1) % TITLE_CHOICES.length;
-      audio.sfx({ type: 'tick' });
+    const move = (input.pressed('ArrowDown') ? 1 : 0) - (input.pressed('ArrowUp') ? 1 : 0);
+    if (move) {
+      choice = (choice + move + TITLE_CHOICES.length) % TITLE_CHOICES.length;
+      audio.sfx({ type: 'uiMove' });
     } else if (input.pressed('Enter') || input.pressed('Space')) {
-      audio.sfx({ type: 'ui' });
-      if (TITLE_CHOICES[choice].id === 'tutorial') startTutorial(); else startRun();
+      audio.sfx({ type: 'uiConfirm' });
+      const picked = TITLE_CHOICES[choice].id;
+      if (picked === 'tutorial') startTutorial();
+      else if (picked === 'soundtest') go('soundtest');
+      else startRun();
     }
   } else if (screen === 'play') {
     if (input.pressed('Escape')) {
-      audio.sfx({ type: 'ui' });
+      audio.sfx({ type: 'uiPause' });
       go('paused');
     } else {
       updateSession(session, input, STEP);
       for (const e of session.events) audio.sfx(e);
       session.events.length = 0;
+      musicReactions();
       if (session.mode === 'finished') finishRoute();
     }
   } else if (screen === 'paused') {
+    const move = (input.pressed('ArrowDown') ? 1 : 0) - (input.pressed('ArrowUp') ? 1 : 0);
+    const turn = (input.pressed('ArrowRight') ? 1 : 0) - (input.pressed('ArrowLeft') ? 1 : 0);
     if (input.pressed('Escape')) {
-      audio.sfx({ type: 'ui' });
+      audio.sfx({ type: 'uiResume' });
       go('play');
     } else if (input.pressed('KeyR')) {
-      audio.sfx({ type: 'ui' });
+      audio.sfx({ type: 'uiConfirm' });
       restartCurrent();
     } else if (input.pressed('Enter')) {
+      audio.sfx({ type: 'uiBack' });
       toTitle();
+    } else if (move) {                           // the two volume sliders
+      pauseRow = (pauseRow + move + PAUSE_SLIDERS.length) % PAUSE_SLIDERS.length;
+      audio.sfx({ type: 'uiMove' });
+    } else if (turn) {
+      const kind = PAUSE_SLIDERS[pauseRow].kind;
+      audio.sfx({ type: 'uiSlider', level: audio.setVolume(kind, audio.volume(kind) + turn) });
     }
   } else if (screen === 'score') {
     updateSession(session, NO_INPUT, STEP);
     session.events.length = 0;
     const skipTo = Math.max(CONFIG.scorecard.skipTo, scorecardTimes().earnedAt);
     if (input.pressed('Enter')) {
-      if (screenTime < skipTo) screenTime = skipTo;    // first press skips the count-up
-      else { audio.sfx({ type: 'ui' }); afterScorecard(); }
+      if (screenTime < skipTo) { screenTime = skipTo; audio.sfx({ type: 'uiMove' }); }    // first press skips the count-up
+      else { audio.sfx({ type: 'uiConfirm' }); afterScorecard(); }
     } else if (input.pressed('Escape')) {
+      audio.sfx({ type: 'uiBack' });
       toTitle();
     }
     if (screen === 'score') scorecardSounds();
+  } else if (screen === 'soundtest') {
+    updateSession(attract, NO_INPUT, STEP);
+    attract.events.length = 0;
+    if (attract.mode !== 'driving') attract = newAttract();
+    if (input.pressed('Escape')) {
+      audio.sfx({ type: 'uiBack' });
+      toTitle();
+    } else if (soundTestMove(soundTest, input)) {
+      audio.sfx({ type: 'uiMove' });
+    } else if (input.pressed('Enter') || input.pressed('Space')) {
+      soundTest.items[soundTest.at].run(audio);
+    }
   }
 
   // The engine is only heard while the route is running.
@@ -278,6 +346,11 @@ function render() {
     drawTitle(g, screenTime, save.highScore, choice);
     return;
   }
+  if (screen === 'soundtest') {
+    drawScene(g, attract);
+    drawSoundTest(g, screenTime, soundTest, audio);
+    return;
+  }
   drawScene(g, session);
   drawHud(g, session, { muted: audio.muted });
   if (session.tutor.active) drawLesson(g, session.tutor.active);
@@ -287,7 +360,8 @@ function render() {
     drawLevelBanner(g, session.bonus ? 'BONUS ROUND' : `LEVEL ${session.run.level}`, session.route.name, session.time);
   }
   if (screen === 'paused') {
-    drawPause(g, screenTime, session.route.tutorial ? 'THE TUTORIAL' : session.bonus ? 'THE BONUS ROUND' : `LEVEL ${run.level}`);
+    const what = session.route.tutorial ? 'THE TUTORIAL' : session.bonus ? 'THE BONUS ROUND' : `LEVEL ${run.level}`;
+    drawPause(g, screenTime, what, { row: pauseRow, music: audio.volume('music'), sfx: audio.volume('sfx') });
   }
   if (screen === 'score') {
     const shown = drawScorecard(g, session, screenTime, card);
@@ -313,6 +387,7 @@ window.__pp = {
   get choice() { return choice; },
   get run() { return run; },
   get card() { return card; },
+  get soundTest() { return soundTest; },
   startLevel,
   startBonus,
   input,
@@ -322,5 +397,6 @@ window.__pp = {
   step(n = 1) { for (let i = 0; i < n; i++) step(); render(); },
 };
 
+audio.music('title');                      // heard from the first key press
 startFromLink();
 requestAnimationFrame(frame);

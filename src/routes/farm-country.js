@@ -33,6 +33,7 @@ const farmhouse = (wall, roof, roofColor, door, more = {}) => ({
 export default {
   id: 'farm-country',
   name: 'FARM COUNTRY',
+  music: 'farm-country',            // the song played here (see src/audio/songs/)
   theme: 'farm',
   seed: 40715,
   intro: 'LONG DRIVES NEED A FULL THROW FROM THE RIGHT LANE - MIND THE TRACTORS',
