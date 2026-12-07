@@ -10,7 +10,9 @@ import { makeCanvas, rect, line, disc } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { drawHouse, houseMetrics } from './sprites/house.js';
 import { getTree } from './sprites/tree.js';
-import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel, drawBoard } from './sprites/props.js';
+import { drawMailbox, drawLamp, drawBench, drawHydrant, drawUmbrella, drawTowel, drawBoard, drawWrecked } from './sprites/props.js';
+import { drawCraneTruck, drawWreckingBall, CRANE_TIP } from './sprites/crane.js';
+import { swingPreview, ballPosition } from '../game/wrecking.js';
 import { drawSurfer } from './sprites/surfer.js';
 import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawCarolers } from './sprites/carolers.js';
@@ -57,6 +59,7 @@ function drawBankItem(g, s, bank) {
 function drawDecorItem(g, s, d) {
   const x = screenX(cam, d.u, d.v), y = screenY(cam, d.v);
   if (x < -40 || x > VW + 40) return;
+  if (d.wrecked) { drawWrecked(g, x, y, d, s.time); return; }           // the wrecking ball has been through
   switch (d.kind) {
     case 'tree': {
       const t = getTree(d.type, d.variant);
@@ -84,7 +87,8 @@ function drawVanItem(g, s) {
   const y = screenY(cam, van.v) + 12;
   if (van.grace > 0 && van.stall <= 0 && Math.floor(s.time * 14) % 2 === 0) return;   // flicker while ghosting
   const parked = s.mode === 'onFoot' || van.stall > 0;
-  drawVan(g, x, y, {
+  const draw = s.bonus && s.bonus.kind === 'wrecking' ? drawCraneTruck : drawVan;
+  draw(g, x, y, {
     braking: van.braking,
     hazards: parked ? (s.time * 2) % 1 : null,
     bob: van.stall <= 0 && s.mode === 'driving' && van.speed > 30 && Math.floor(s.time * 9) % 4 === 0 ? 1 : 0,
@@ -135,6 +139,31 @@ function drawResidentItem(g, s, r) {
   const x = screenX(cam, r.u, r.v), y = screenY(cam, r.v, groundHeight(s.world, r.u, r.v));
   if (x < -20 || x > VW + 20 || y < -10 || y > VH + 30) return;
   drawResident(g, x, y, r, s.time);
+}
+
+// The wrecking ball on its chain, and while it is being wound up, a line on
+// the ground showing how far the swing will reach.
+function drawWrecker(g, s) {
+  const B = s.bonus, van = s.van, r = CONFIG.wrecking.ballRadius;
+  if (s.charge.active) {
+    const p = swingPreview(s);
+    const y = screenY(cam, p.v), x0 = screenX(cam, p.from, p.v), x1 = screenX(cam, p.to, p.v);
+    for (let x = x0; x < x1; x += 4) {
+      g.fillStyle = '#15131d';
+      g.fillRect(x - 1, y - 1, 4, 3);
+      g.fillStyle = p.hits ? '#ffe36a' : '#ffffff';
+      g.fillRect(x, y, 2, 1);
+    }
+    g.fillStyle = '#15131d';                                   // where it will end: a cross, gold if it reaches a house
+    g.fillRect(x1 - 4, y - 1, 9, 3);
+    g.fillRect(x1 - 1, y - 4, 3, 9);
+    g.fillStyle = p.hits ? '#ffe36a' : '#ffffff';
+    g.fillRect(x1 - 3, y, 7, 1);
+    g.fillRect(x1, y - 3, 1, 7);
+  }
+  const tu = van.u + CRANE_TIP.du, tv = van.v + CRANE_TIP.dv;
+  const ball = ballPosition(s);
+  drawWreckingBall(g, screenX(cam, tu, tv), screenY(cam, tv, CRANE_TIP.h), screenX(cam, ball.u, ball.v), screenY(cam, ball.v, ball.h) - r, screenY(cam, ball.v), r);
 }
 
 function drawGrenadeItem(g, s, gr) {
@@ -364,6 +393,7 @@ export function drawScene(g, s) {
     for (const gr of s.bonus.grenades) drawGrenadeItem(g, s, gr);       // always in front: they fly above everything
     drawBlasts(g, s);
   }
+  if (s.bonus && s.bonus.kind === 'wrecking') drawWrecker(g, s);
   if (world.theme === 'snow') drawSnowfall(g, s.time);
   drawMarkers(g, s);
   drawParticles(g, s);

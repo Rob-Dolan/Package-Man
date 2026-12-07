@@ -10,6 +10,7 @@ import { throwPackage } from './packages.js';
 import { popup } from './deliveries.js';
 import { glassShatter, successSparkle, crashDebris } from './particles.js';
 import { createDemolition } from './demolition.js';
+import { createWrecking } from './wrecking.js';
 
 // Which bonus level fills the slot after `level`. Slots take the list in order
 // and go round it again when it runs out.
@@ -33,7 +34,8 @@ export function makeBonusRoute(def, territory, level) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const values = { ...CONFIG.bonus, ...CONFIG.demolition, packages: def.packages };     // numbers the card can quote
+  const rules = { windows: CONFIG.bonus, grenades: CONFIG.demolition, wrecking: CONFIG.wrecking }[def.kind] || {};
+  const values = { ...rules, packages: def.packages };     // numbers the card can quote
   const houses = pool.slice(0, def.houses).map((h, i) => {
     const copy = { ...h };
     for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank']) delete copy[key];
@@ -73,6 +75,7 @@ export function makeBonusRoute(def, territory, level) {
 export function createBonus(route) {
   if (!route.bonus) return null;
   if (route.bonus.kind === 'grenades') return createDemolition(route.bonus);
+  if (route.bonus.kind === 'wrecking') return createWrecking(route.bonus);
   return {
     def: route.bonus,
     kind: 'windows',

@@ -65,6 +65,9 @@ The tutorial is highlighted by default until a route has been finished once.
   best run total.
 - Each territory is one level, so every level is somewhere new.
 
+A full run goes: level 1, Window Break, level 2, Bomb Squad, level 3, Wrecking
+Ball. Each bonus round is played only if you earn it on the level before.
+
 | Level | Territory | What is new |
 | --- | --- | --- |
 | 1 | Maple Heights | The base game. |
@@ -72,7 +75,8 @@ The tutorial is highlighted by default until a route has been finished once.
 
 | 3 | Christmas Village | Sheets of ice make the van slide: it answers the wheel slowly, keeps drifting after you let go, and barely brakes. Carolers stand singing in your lane. Some houses have snowbanks either side of the front walk: a package that lands in one is lost, so aim for the porch or the shovelled walk. Porches are dressed in garland and presents and no longer flash, so they are harder to read. |
 
-More territories are planned; for now the run ends after level 3.
+More territories are planned; for now the run ends after level 3 and its bonus
+round.
 
 ### Daydream Bonus Rounds
 
@@ -100,8 +104,7 @@ explains the rules and waits for Enter or Space.
 - There is no traffic, no dogs and no clock.
 
 **Daydream Bonus Round: Bomb Squad**: the same kind of street, 30 grenades, and
-nothing chasing you. The two bonus rounds alternate: windows after level 1, grenades
-after level 2, and so on as more levels are added.
+nothing chasing you. It is played after level 2.
 
 - Hold Space for power, as with packages. While it is held, Up and Down tilt the
   throw higher or flatter; the van holds its cruising speed throughout. A
@@ -113,6 +116,27 @@ after level 2, and so on as more levels are added.
   demolished for a 300 bonus; hitting the rubble after that scores nothing.
 - Consecutive house hits build a streak worth 10 x (streak - 1), up to 100 each.
   A miss ends it.
+- At the finish there is 1 point for every percent of damage along the street.
+
+**Daydream Bonus Round: Wrecking Ball** (after level 3, the last level): you
+drive a crane truck with a wrecking ball. It holds its cruising speed, swings
+are unlimited, and nothing chases you.
+
+- Hold Space to wind the ball back and let go to swing it out toward the
+  houses. The wind-up sets how far it reaches: from the right lane you need
+  about a third of the meter to reach a house, from the left lane nearly all of
+  it. A weak swing falls short. Full power can only be held for 0.4 seconds:
+  after that the ball slips back to zero power and the wind-up starts again.
+- While you wind up, a line on the ground shows how far the swing will go; it
+  turns gold when it will reach a house.
+- A hit does more damage with more power and the nearer it lands to the middle
+  of the house. A full-power swing into the middle 20% of a house flattens it in one;
+  weaker or off-centre hits add up. A hit scores 3 points per percent of damage,
+  and a demolished house pays 300 more.
+- Whatever else the ball goes through is wrecked: mailboxes, trees, street
+  lamps, hydrants, snowmen. Each is worth 15.
+- Consecutive swings that hit a house build a streak worth 10 x (streak - 1),
+  up to 100 each. A swing that hits no house ends it.
 - At the finish there is 1 point for every percent of damage along the street.
 
 ## Controls
@@ -185,7 +209,9 @@ Christmas village's under `christmas`. Bonus rounds are under `bonus`: the
 score needed to unlock one, the points per window, the porch and caught
 penalties, and how fast the residents run. The grenade bonus round is under
 `demolition`: the throw's speed and tilt range, the points and damage for each
-kind of hit, and its streak, demolition and total-damage bonuses.
+kind of hit, and its streak, demolition and total-damage bonuses. The wrecking
+ball round is under `wrecking`: how far the swing reaches, how long it takes,
+and how power and aim turn into damage and points.
 
 ## Adding a territory
 
@@ -219,12 +245,14 @@ src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
                       christmas-village), rookie-row (the tutorial), and
-                      daydream-window-break and daydream-bomb-squad (the bonus rounds)
+                      daydream-window-break, daydream-bomb-squad and
+                      daydream-wrecking-ball (the bonus rounds)
 src/game/             simulation: world, van, packages, deliveries, foot, traffic,
                       levels (progression and harder streets), lessons (tutorial
                       cards), gulls (seagulls), patches (sand drifts and ice),
                       snow (snowbanks), bonus (bonus rounds and angry residents),
-                      demolition (the grenade bonus round)
+                      demolition (the grenade bonus round), wrecking (the wrecking
+                      ball bonus round)
 src/render/           drawing: ground, scene, HUD, screens, pixel font
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            sound effects and music

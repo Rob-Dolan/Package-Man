@@ -194,6 +194,31 @@ export const CONFIG = {
     damageBonus: 1,          // at the finish: points per percent of damage along the whole street
   },
 
+  // The wrecking ball bonus round (Daydream Bonus Round: Wrecking Ball).
+  wrecking: {
+    // How far the ball swings out from the side of the truck: a tap, and a full wind-up.
+    // The house fronts are about 80 away from the right-hand lane and 140 from the left.
+    minReach: 30,
+    maxReach: 160,
+    fullHoldSeconds: 0.4,    // the ball can be held at full power this long; after that it slips
+                             // back to zero power and has to be wound up again
+    outSeconds: 0.28,        // the swing out
+    backSeconds: 0.3,        // ...and back, before the next wind-up can start
+    ballRadius: 6,
+    objectReach: 11,         // how near (along the street) the ball must pass to wreck a mailbox, tree, lamp...
+    // Damage to a house, as a percentage of flattening it.
+    maxDamage: 114,          // a full-power swing into the middle of the house. 100 or more flattens it in
+                             // one: with edgeShare 0.4 that is any full-power hit in the middle 20% of the house
+    weakShare: 0.35,         // share of that from a swing with no power behind it (it rises to 1 at full power)
+    edgeShare: 0.4,          // share of that from a hit at the very end of the house (1 in the middle)
+    pointsPerDamage: 3,      // points for a house hit, per percent of damage it does
+    objectPoints: 15,        // each mailbox, tree, lamp or the like that is wrecked
+    streakStep: 10,          // consecutive swings that hit a house: streakStep x (streak - 1), up to streakCap
+    streakCap: 100,
+    demolishedBonus: 300,    // a house reaching 100 percent damage
+    damageBonus: 1,          // at the finish: points per percent of damage along the whole street
+  },
+
   // Beach town hazards.
   beach: {
     driftSpeed: 32,          // the van cannot go faster than this through a sand drift

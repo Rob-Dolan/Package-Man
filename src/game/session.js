@@ -20,6 +20,7 @@ import { applyPatches } from './patches.js';
 import { buryPackage } from './snow.js';
 import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateResidents } from './bonus.js';
 import { updateGrenadeThrowing, updateGrenades, finishDemolition } from './demolition.js';
+import { updateWrecking, swinging, finishWrecking } from './wrecking.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
   stallSmoke, confetti,
@@ -148,6 +149,8 @@ function updateThrowing(s, input, dt) {
   }
 }
 
+const NO_KEYS = { held: () => false, pressed: () => false };
+
 // The same input with Up and Down taken away.
 const STEER_ONLY = (input) => ({
   held: (code) => code !== 'ArrowUp' && code !== 'ArrowDown' && input.held(code),
@@ -161,10 +164,11 @@ function updateDriving(s, input, dt) {
     return;
   }
   if (s.world.patches.length) applyPatches(s, dt);
-  const grenades = s.bonus && s.bonus.kind === 'grenades';
-  // In the grenade bonus level Up and Down tilt the throw, so the van just cruises.
-  updateVan(van, grenades ? STEER_ONLY(input) : input, dt);
-  if (grenades) updateGrenadeThrowing(s, input, dt);
+  const grenades = s.bonus && s.bonus.kind === 'grenades', wrecking = s.bonus && s.bonus.kind === 'wrecking';
+  // In the grenade and wrecking ball rounds the van (or crane truck) just cruises.
+  updateVan(van, grenades || wrecking ? STEER_ONLY(input) : input, dt);
+  if (wrecking) updateWrecking(s, input, dt);
+  else if (grenades) updateGrenadeThrowing(s, input, dt);
   else if (s.bonus) updateBonusThrowing(s, input, dt);
   else if (s.features.throw) updateThrowing(s, input, dt);
 
@@ -188,10 +192,13 @@ function updateFinishing(s, dt) {
   van.braking = true;
   van.speed = Math.max(0, van.speed - CONFIG.van.brake * 0.5 * dt);
   van.v += van.speed * dt;
-  const inFlight = s.bonus && s.bonus.kind === 'grenades' && s.bonus.grenades.length > 0;
+  const wrecking = s.bonus && s.bonus.kind === 'wrecking';
+  if (wrecking) updateWrecking(s, NO_KEYS, dt);              // let a swing in progress finish
+  const inFlight = (s.bonus && s.bonus.kind === 'grenades' && s.bonus.grenades.length > 0) || (wrecking && swinging(s));
   const moving = inFlight || s.packages.some((p) => p.state === 'flying' || p.state === 'sliding');
   if (van.speed === 0 && !moving && !gullBusy(s)) {
     if (s.bonus && s.bonus.kind === 'grenades') finishDemolition(s);
+    if (wrecking) finishWrecking(s);
     closeOutDeliveries(s);
     s.mode = 'finished';
   }

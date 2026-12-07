@@ -38,7 +38,12 @@ export function drawHud(g, s, opts = {}) {
   const d = currentDelivery(s);
   if (F.throw) {
     field(g, 6, 'SCORE', formatScore(s.run.banked + totalScore(s.score)));
-    if (s.bonus && s.bonus.kind === 'grenades') {
+    if (s.bonus && s.bonus.kind === 'wrecking') {
+      // Wrecking ball round: houses flattened, and how much of the street is wrecked.
+      field(g, 106, 'FLATTENED', String(s.bonus.demolished).padStart(2, '0'), VALUE);
+      field(g, 236, 'DAMAGE', `${Math.round(streetDamage(s))}%`, '#ff8a3a');
+      drawText(g, 'BONUS', 300, 2, '#ffe36a', { font: 'small' });
+    } else if (s.bonus && s.bonus.kind === 'grenades') {
       // Grenade bonus level: grenades left, and how much of the street is wrecked.
       field(g, 106, 'GRENADES', String(s.bonus.left).padStart(2, '0'), s.bonus.left ? VALUE : LABEL);
       field(g, 236, 'DAMAGE', `${Math.round(streetDamage(s))}%`, '#ff8a3a');
@@ -128,7 +133,8 @@ export function drawHud(g, s, opts = {}) {
     hintColor = '#d8ecff';
   }
   if (!hint && s.bonus && s.mode === 'driving') {
-    if (s.bonus.kind === 'grenades') hint = s.bonus.left ? 'HOLD SPACE: POWER - UP / DOWN WHILE HOLDING: TILT' : 'NO GRENADES LEFT - HEAD FOR THE FINISH';
+    if (s.bonus.kind === 'wrecking') hint = 'HOLD SPACE TO WIND UP - LET GO TO SWING - HIT THE MIDDLE';
+    else if (s.bonus.kind === 'grenades') hint = s.bonus.left ? 'HOLD SPACE: POWER - UP / DOWN WHILE HOLDING: TILT' : 'NO GRENADES LEFT - HEAD FOR THE FINISH';
     else hint = s.bonus.left ? 'SMASH THE WINDOWS - KEEP OFF THE PORCHES - KEEP MOVING' : 'NO PACKAGES LEFT - HEAD FOR THE FINISH';
     hintColor = '#ffe36a';
   }

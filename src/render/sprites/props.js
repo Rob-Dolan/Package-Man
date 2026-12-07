@@ -81,6 +81,59 @@ export function drawBoard(g, x, y, variant) {
   rect(g, shade(col, 0.7), x + 2, y - 16, 1, 16);
 }
 
+// What is left of something the wrecking ball has gone through. (x, y) is
+// where it stood. `d` is the decor item; t animates the broken hydrant.
+export function drawWrecked(g, x, y, d, t) {
+  ellipse(g, SHADOW, x + 3, y, 7, 2);
+  switch (d.kind) {
+    case 'tree': {
+      const snowy = d.type === 'snowpine' || d.type === 'snowman' || d.type === 'bare';
+      if (d.type === 'snowman') {                              // a heap of snow and a hat
+        rect(g, '#dde7f1', x - 6, y - 3, 12, 3);
+        rect(g, '#ffffff', x - 4, y - 5, 8, 2);
+        rect(g, '#2a2a32', x + 6, y - 2, 5, 2);
+        px(g, '#f08a2e', x - 7, y - 1);
+        break;
+      }
+      const leaf = d.type === 'bare' ? '#5a4636' : d.type === 'palm' ? '#46a04a' : d.type === 'snowpine' ? '#2c6a4c' : '#3f8a3c';
+      rect(g, '#5a3d28', x - 1, y - 4, 3, 4);                    // the stump
+      rect(g, '#b8925c', x - 1, y - 4, 3, 1);
+      if (d.type !== 'grass' && d.type !== 'bush') {             // the trunk lying where it fell
+        for (let k = 0; k < 16; k++) px(g, k % 5 === 4 ? '#46301f' : '#6f5030', x + 3 + k, y - 2 - (k >> 2));
+      }
+      for (let i = 0; i < 16; i++) {                             // the crown, flattened and scattered
+        const dx = 8 + ((i * 7) % 17), dy = -1 - ((i * 5) % 8);
+        rect(g, i % 3 === 0 && snowy ? '#ffffff' : i % 4 === 0 ? '#8ccc64' : leaf, x + dx, y + dy, 2, 2);
+      }
+      break;
+    }
+    case 'mailbox':
+      rect(g, '#6b4a30', x, y - 3, 2, 3);                        // snapped post
+      rect(g, '#8a6240', x + 2, y - 2, 6, 1);
+      rect(g, shade(d.house.def.accent || d.house.def.door, 0.9), x + 7, y - 4, 6, 4);       // the box on its side
+      rect(g, '#f6f2e6', x + 13, y - 1, 3, 1);                   // a letter
+      rect(g, '#f6f2e6', x + 10, y + 1, 3, 1);
+      break;
+    case 'lamp':
+      rect(g, '#2e313a', x - 1, y - 4, 4, 4);                    // the base, sheared off
+      for (let k = 0; k < 30; k++) px(g, k < 28 ? '#3b3f4a' : '#fff0b0', x + 3 + k, y - 2 - (k >> 3));
+      px(g, '#ffe36a', x + 2, y - 5);                            // a spark
+      break;
+    case 'hydrant': {
+      rect(g, '#9a2a22', x - 2, y - 2, 6, 2);
+      rect(g, '#c8372d', x + 6, y - 3, 5, 3);
+      for (let k = 0; k < 14; k++) {                             // a jet of water
+        const sway = Math.sin(t * 9 + k) * (k / 5);
+        px(g, k % 3 ? '#8ecbf0' : '#ffffff', x + sway, y - 3 - k);
+      }
+      for (let k = 0; k < 5; k++) px(g, '#8ecbf0', x - 5 + ((k * 5 + Math.floor(t * 12)) % 11), y - 12 + ((k * 3 + Math.floor(t * 14)) % 9));
+      break;
+    }
+    default:                                                     // benches and anything else: splinters
+      for (let i = 0; i < 9; i++) rect(g, i % 2 ? '#b07a48' : '#7a4d2c', x - 6 + ((i * 5) % 15), y - 1 - ((i * 3) % 4), 4, 1);
+  }
+}
+
 export function drawHydrant(g, x, y) {
   ellipse(g, SHADOW, x + 2, y, 3, 1);
   rect(g, '#c8372d', x - 1, y - 6, 4, 6);

@@ -126,7 +126,7 @@ function startFromLink() {
     const n = Number(query.get(name));
     return Number.isInteger(n) && n >= 1 && n <= max ? n : 0;
   };
-  const level = pick('level', last), bonus = pick('bonus', last - 1);
+  const level = pick('level', last), bonus = pick('bonus', last);
   if (!level && !bonus) return;
   run.banked = 0;
   run.practice = true;
@@ -140,24 +140,26 @@ function finishRoute() {
   if (session.route.tutorial) {
     card = { mode: 'tutorial', nextName: TERRITORIES[0].name };      // practice: never saved
   } else if (session.bonus) {
-    // A bonus level always leads on to the next level, whatever it scored.
+    // A bonus round always leads on to the next level, whatever it scored. The
+    // one after the last level ends the run.
     run.banked += totalScore(session.score);
     const isNewHigh = run.banked > save.highScore;
     if (isNewHigh) save.highScore = run.banked;
+    const last = levelInfo(TERRITORIES, run.level).isLast;
     card = {
-      mode: 'bonus', level: run.level, runTotal: run.banked, high: save.highScore, isNewHigh,
-      nextName: levelInfo(TERRITORIES, run.level + 1).territory.name,
+      mode: last ? 'bonusFinal' : 'bonus', level: run.level, runTotal: run.banked, high: save.highScore, isNewHigh,
+      nextName: last ? '' : levelInfo(TERRITORIES, run.level + 1).territory.name,
     };
   } else {
     const info = levelInfo(TERRITORIES, run.level);
     const cleared = levelCleared(session);
     const levelTotal = totalScore(session.score);
     if (cleared) run.banked += levelTotal;
-    const bonus = cleared && !info.isLast && earnsBonus(levelTotal) ? bonusForLevel(BONUSES, run.level) : null;
+    const bonus = cleared && earnsBonus(levelTotal) ? bonusForLevel(BONUSES, run.level) : null;       // the last level has one too
     const isNewHigh = cleared && run.banked > save.highScore;
     if (isNewHigh) save.highScore = run.banked;
     card = {
-      mode: !cleared ? 'failed' : info.isLast ? 'final' : 'cleared',
+      mode: !cleared ? 'failed' : info.isLast && !bonus ? 'final' : 'cleared',
       level: run.level,
       runTotal: run.banked,
       high: save.highScore,

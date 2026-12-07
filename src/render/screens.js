@@ -164,7 +164,8 @@ export function drawLevelBanner(g, head, name, t) {
 }
 
 // The end-of-route scorecard. t is seconds since it appeared. info:
-//   mode      'tutorial' | 'cleared' | 'failed' | 'final' | 'bonus'
+//   mode      'tutorial' | 'cleared' | 'failed' | 'final' | 'bonus' | 'bonusFinal'
+//             (bonusFinal: the bonus round after the last level, which ends the run)
 //   level     level number (not for the tutorial; for a bonus level, the level before it)
 //   bonusName on a cleared level: the bonus level it unlocked, if any
 //   runTotal  points banked over the run, including this level if it was cleared
@@ -183,10 +184,11 @@ export function drawScorecard(g, s, t, info) {
     failed: `LEVEL ${info.level} NOT CLEARED`,
     final: 'ALL LEVELS CLEARED',
     bonus: 'BONUS ROUND COMPLETE',
+    bonusFinal: 'BONUS ROUND COMPLETE',
   }[info.mode];
   bigText(g, heading, Math.round((VW - textWidth(heading, { scale: 2 })) / 2), py + 8, 2,
     failed ? '#ffd0c8' : '#fbf1d0', failed ? '#f08a78' : '#e6c88a', failed ? '#3a1410' : '#2a1a10');
-  const under = info.mode === 'tutorial' || info.mode === 'bonus' ? s.route.name : `${s.route.name} - LEVEL ${info.level}`;
+  const under = info.mode === 'tutorial' || info.mode === 'bonus' || info.mode === 'bonusFinal' ? s.route.name : `${s.route.name} - LEVEL ${info.level}`;
   drawText(g, under, VW / 2, py + 28, DIM, { align: 'center', font: 'small' });
 
   const lx = px + 14, rx = px + pw - 14;
@@ -204,13 +206,20 @@ export function drawScorecard(g, s, t, info) {
   if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
-  if (info.mode === 'bonus' && s.bonus.kind === 'grenades') {
+  const bonusCard = info.mode === 'bonus' || info.mode === 'bonusFinal';
+  if (bonusCard && s.bonus.kind === 'wrecking') {
+    const B = s.bonus;
+    row(0, 'SMASHED', `${B.hits} HOUSE HIT${B.hits === 1 ? '' : 'S'}, ${B.objects} OTHER`, String(B.hitPoints + B.objectPoints), TEXT, '#ffe36a');
+    row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
+    row(2, 'DEMOLISHED', `${B.demolished} HOUSE${B.demolished === 1 ? '' : 'S'}`, `+${B.demolishedPoints}`, '#ff8a3a');
+    row(3, 'TOTAL DAMAGE', `${Math.round(streetDamage(s))}% OF THE STREET`, `+${B.damagePoints}`, '#8ff0a0');
+  } else if (bonusCard && s.bonus.kind === 'grenades') {
     const B = s.bonus;
     row(0, 'HOUSE HITS', `${B.hits} OF ${B.def.packages} GRENADES`, String(B.hitPoints), TEXT, '#ffe36a');
     row(1, 'STREAK BONUS', `BEST *${sc.bestStreak}`, `+${sc.streakBonus}`, '#7fe8ff');
     row(2, 'DEMOLISHED', `${B.demolished} HOUSE${B.demolished === 1 ? '' : 'S'}`, `+${B.demolishedPoints}`, '#ff8a3a');
     row(3, 'TOTAL DAMAGE', `${Math.round(streetDamage(s))}% OF THE STREET`, `+${B.damagePoints}`, '#8ff0a0');
-  } else if (info.mode === 'bonus') {
+  } else if (bonusCard) {
     const B = s.bonus, X = CONFIG.bonus;
     const porchCost = B.porches * X.porchPenalty, caughtCost = B.caught * X.caughtPenalty;
     row(0, 'WINDOWS', `${sc.windows} BROKEN`, String(sc.delivery), TEXT, '#ffe36a');
@@ -228,7 +237,7 @@ export function drawScorecard(g, s, t, info) {
   rect(g, EDGE, lx, y - 2, pw - 28, 1);
   y += 4;
   if (shown > 4) {
-    drawText(g, info.mode === 'tutorial' ? 'TOTAL' : info.mode === 'bonus' ? 'BONUS TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
+    drawText(g, info.mode === 'tutorial' ? 'TOTAL' : info.mode === 'bonus' || info.mode === 'bonusFinal' ? 'BONUS TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
     const count = Math.min(1, Math.max(0, (t - 0.4 - 4 * 0.38) / 0.7));
     const shownTotal = formatScore(Math.round(total * count));
     bigText(g, shownTotal, rx - textWidth(shownTotal, { scale: 2 }), y, 2,
@@ -265,9 +274,10 @@ export function drawScorecard(g, s, t, info) {
       bonus: `ENTER: LEVEL ${info.level + 1} - ${info.nextName}`,
       failed: `ENTER: TRY LEVEL ${info.level} AGAIN`,
       final: 'ENTER: BACK TO THE TITLE SCREEN',
+      bonusFinal: 'ENTER: BACK TO THE TITLE SCREEN',
     }[info.mode];
     if (blink(t)) drawText(g, prompt, VW / 2, py + ph - 22, GOLD, { align: 'center' });
-    drawText(g, info.mode === 'final' ? 'MORE TERRITORIES ARE ON THE WAY' : 'ESC: TITLE SCREEN', VW / 2, py + ph - 10, DIM, { align: 'center', font: 'small' });
+    drawText(g, info.mode === 'final' || info.mode === 'bonusFinal' ? 'ALL LEVELS CLEARED - MORE TERRITORIES ARE ON THE WAY' : 'ESC: TITLE SCREEN', VW / 2, py + ph - 10, DIM, { align: 'center', font: 'small' });
   }
   return shown;
 }

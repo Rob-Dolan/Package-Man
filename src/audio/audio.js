@@ -221,6 +221,25 @@ export function createAudio() {
       for (let k = 0; k < 6; k++) tone(90 - k * 8, 0.3, { type: 'sawtooth', slideTo: 30, vol: 0.16, delay: 0.15 + k * 0.14 });
       tone(55, 1.0, { type: 'sine', slideTo: 26, vol: 0.4, delay: 0.1 });
     },
+    swing(e) {                                     // the wrecking ball let go
+      const p = e.power ?? 0.5;
+      noise(0.3, { filter: 'bandpass', freq: 300 + p * 200, slideTo: 1400 + p * 900, vol: 0.16 + p * 0.12, q: 1.2 });
+      tone(90, 0.25, { type: 'sawtooth', slideTo: 160 + p * 60, vol: 0.08 });
+    },
+    wreck(e) {                                     // ...and landing on a house
+      const p = e.power ?? 0.5;
+      noise(0.45 + p * 0.3, { freq: 1200, slideTo: 110, vol: 0.4 + p * 0.2 });
+      tone(95, 0.4, { type: 'sine', slideTo: 30, vol: 0.4 });
+      for (let k = 0; k < 4; k++) tone(180 - k * 26, 0.12, { type: 'square', slideTo: 60, vol: 0.09, delay: 0.05 + k * 0.07 });
+    },
+    slip() {                                       // the ball slipping back from full power
+      tone(420, 0.18, { type: 'triangle', slideTo: 120, vol: 0.12 });
+      noise(0.1, { filter: 'bandpass', freq: 700, vol: 0.06, q: 1.5 });
+    },
+    smashObject() {
+      noise(0.16, { filter: 'bandpass', freq: 1500, slideTo: 500, vol: 0.2, q: 1 });
+      tone(220, 0.1, { type: 'square', slideTo: 90, vol: 0.1 });
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },
