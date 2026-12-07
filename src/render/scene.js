@@ -16,6 +16,8 @@ import { drawGullPerched, drawGullFlying } from './sprites/gull.js';
 import { drawCarolers } from './sprites/carolers.js';
 import { drawResident } from './sprites/resident.js';
 import { drawGrenade, drawFire } from './sprites/grenade.js';
+import { getSnowbank } from './sprites/snowbank.js';
+import { bankShapes } from '../game/snow.js';
 import { previewArc } from '../game/demolition.js';
 import { drawVan } from './sprites/van.js';
 import { drawPackageShadow, drawPackageFlying, drawPackageResting, drawPackageBroken } from './sprites/package.js';
@@ -44,6 +46,12 @@ function houseSprite(h) {
 function drawHouseItem(g, s, h) {
   const sp = houseSprite(h);
   g.drawImage(sp.canvas, screenX(cam, L.frontU, h.bv0) - sp.ox, screenY(cam, h.bv0) - sp.oy);
+}
+
+// A snowbank beside a front walk: a heap standing up off the ground.
+function drawBankItem(g, s, bank) {
+  const sp = getSnowbank(bank.ru, bank.rv, Math.round(bank.v));
+  g.drawImage(sp.canvas, screenX(cam, bank.u, bank.v) - sp.ax, screenY(cam, bank.v) - sp.ay);
 }
 
 function drawDecorItem(g, s, d) {
@@ -323,6 +331,11 @@ export function drawScene(g, s) {
   for (const h of world.houses) {
     if (h.bv1 < vBot || h.bv0 > vTop) continue;
     items.push({ key: depth(L.frontU, h.bv1), draw: drawHouseItem, ref: h });
+    if (h.snowbank) {
+      for (const bank of h.banks || (h.banks = bankShapes(h))) {
+        items.push({ key: depth(bank.u, bank.v - bank.rv), draw: drawBankItem, ref: bank });
+      }
+    }
   }
   const decor = world.decor;
   for (let i = lowerBound(decor, vBot); i < decor.length && decor[i].v <= vTop; i++) {
