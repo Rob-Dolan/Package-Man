@@ -14,7 +14,7 @@ import { levelInfo, routeForLevel, levelCleared, levelCount } from './game/level
 import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
-import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, TITLE_CHOICES } from './render/screens.js';
+import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, scorecardTimes, TITLE_CHOICES } from './render/screens.js';
 import { createAudio } from './audio/audio.js';
 
 const { width: VW, height: VH } = CONFIG.view;
@@ -57,6 +57,7 @@ let screenTime = 0;                   // seconds on the current screen
 let session = null;                   // the level being played
 let attract = newAttract();           // a driverless run behind the title screen
 let rowsShown = 0;
+let tally = { blip: 0, cheered: false, earned: false };      // the scorecard's sounds so far
 
 // The run: which level is being played and the points banked from the levels
 // cleared so far. `card` describes the scorecard after a level ends.
@@ -176,6 +177,7 @@ function finishRoute() {
     writeSave();
   }
   rowsShown = 0;
+  tally = { blip: 0, cheered: false, earned: false };
   go('score');
 }
 
@@ -186,6 +188,30 @@ function afterScorecard() {
   else if (card.mode === 'cleared' || card.mode === 'bonus') startLevel(run.level + 1);
   else if (card.mode === 'failed') startLevel(run.level);
   else toTitle();
+}
+
+// The scorecard's sounds: rising blips while the total counts up, a cheer when
+// it lands, and a fanfare when the level has earned its bonus round. A level
+// that was not cleared gets none of them.
+function scorecardSounds() {
+  if (card.mode === 'failed') return;
+  const T = scorecardTimes(), t = screenTime;
+  if (t >= T.countStart && t < T.countEnd) {
+    tally.blip -= STEP;
+    if (tally.blip <= 0) {
+      tally.blip = CONFIG.scorecard.countTick;
+      audio.sfx({ type: 'count', progress: (t - T.countStart) / (T.countEnd - T.countStart) });
+    }
+  }
+  const earned = card.mode === 'cleared' && !!card.bonusName;
+  if (earned && !tally.earned && t >= T.earnedAt) {
+    tally.earned = tally.cheered = true;           // (skipped straight here: the fanfare alone)
+    audio.sfx({ type: 'bonusEarned' });
+  }
+  if (!tally.cheered && t >= T.countEnd) {
+    tally.cheered = true;
+    audio.sfx({ type: 'tally' });
+  }
 }
 
 function step() {
@@ -226,12 +252,14 @@ function step() {
   } else if (screen === 'score') {
     updateSession(session, NO_INPUT, STEP);
     session.events.length = 0;
+    const skipTo = Math.max(CONFIG.scorecard.skipTo, scorecardTimes().earnedAt);
     if (input.pressed('Enter')) {
-      if (screenTime < 3.2) screenTime = 3.2;          // first press skips the count-up
+      if (screenTime < skipTo) screenTime = skipTo;    // first press skips the count-up
       else { audio.sfx({ type: 'ui' }); afterScorecard(); }
     } else if (input.pressed('Escape')) {
       toTitle();
     }
+    if (screen === 'score') scorecardSounds();
   }
 
   // The engine is only heard while the route is running.

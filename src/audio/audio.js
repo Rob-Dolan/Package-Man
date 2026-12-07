@@ -262,6 +262,27 @@ export function createAudio() {
     },
     ui() { tone(880, 0.06, { vol: 0.1 }); tone(1174.66, 0.08, { vol: 0.1, delay: 0.05 }); },
     tick() { tone(1318.51, 0.03, { vol: 0.05 }); },
+    // --- the scorecard ---
+    count(e) { tone(520 + 900 * (e.progress || 0), 0.04, { vol: 0.045 }); },      // the total counting up
+    tally() {                                      // the total lands: ta-da!
+      [523.25, 659.25, 783.99].forEach((f, k) => tone(f, 0.09, { vol: 0.11, delay: k * 0.07 }));
+      for (const f of [1046.5, 1318.51, 1567.98]) tone(f, 0.6, { type: 'triangle', vol: 0.11, delay: 0.21 });
+      tone(2093, 0.3, { vol: 0.035, delay: 0.21 });
+      noise(0.35, { filter: 'highpass', freq: 6000, vol: 0.04, delay: 0.21 });
+    },
+    bonusEarned() {                                // a bonus round is earned: a full fanfare
+      const tune = [[0, 392], [0.11, 523.25], [0.22, 659.25], [0.33, 783.99], [0.5, 659.25], [0.61, 783.99]];
+      for (const [d, f] of tune) {
+        tone(f, 0.13, { vol: 0.12, delay: d });
+        tone(f / 2, 0.13, { type: 'triangle', vol: 0.1, delay: d });
+      }
+      for (const f of [523.25, 659.25, 783.99, 1046.5]) tone(f, 1.1, { type: 'triangle', vol: 0.1, delay: 0.74 });
+      tone(1046.5, 0.9, { vol: 0.06, delay: 0.74 });
+      noise(0.7, { filter: 'highpass', freq: 5500, vol: 0.05, delay: 0.74 });
+      for (let k = 0; k < 10; k++) {               // sparkles over the last chord
+        tone([2093, 2637.02, 3135.96, 4186.01][k % 4], 0.06, { type: 'triangle', vol: 0.05, delay: 0.8 + k * 0.07 });
+      }
+    },
   };
 
   return {

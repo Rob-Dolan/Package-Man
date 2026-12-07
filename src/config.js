@@ -308,5 +308,20 @@ export const CONFIG = {
     engine: 0.16,
   },
 
+  // The scorecard at the end of a level or bonus round. Times are in seconds
+  // from when the card appears.
+  scorecard: {
+    firstRow: 0.4,           // when the first line appears
+    rowStep: 0.38,           // gap between lines
+    countSeconds: 0.7,       // how long the total takes to count up
+    countTick: 0.05,         // gap between the rising blips while it counts
+    earnedDelay: 0.4,        // pause after the total lands before BONUS ROUND EARNED bursts in
+    earnedPop: 0.2,          // how long the ribbon takes to unfurl
+    burstSeconds: 1.5,       // how long the burst of sparks from the ribbon lasts
+    burstPieces: 46,
+    confettiPieces: 70,      // confetti falling over the screen once a bonus round is earned
+    skipTo: 3.2,             // the first press of Enter jumps to here (everything shown)
+  },
+
   storageKey: 'package-man.v1',
 };

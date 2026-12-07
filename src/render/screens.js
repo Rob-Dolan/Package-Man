@@ -2,7 +2,7 @@
 // end-of-route scorecard. Each is drawn on top of the street scene.
 
 import { CONFIG } from '../config.js';
-import { rect, cached, pixmap } from './pixel.js';
+import { rect, cached, pixmap, tri } from './pixel.js';
 import { drawText, textWidth } from './font.js';
 import { formatScore, formatTime } from './hud.js';
 import { totalScore } from '../game/deliveries.js';
@@ -172,11 +172,104 @@ export function drawLevelBanner(g, head, name, t) {
 //   high, isNewHigh
 //   nextName  what Enter starts next
 // Returns how many rows are showing, so the caller can tick as they appear.
+// When things happen on the scorecard: the total starts counting, lands, and
+// (after a level that earned its bonus round) the celebration starts.
+export function scorecardTimes() {
+  const C = CONFIG.scorecard;
+  const countStart = C.firstRow + 4 * C.rowStep, countEnd = countStart + C.countSeconds;
+  return { countStart, countEnd, earnedAt: countEnd + C.earnedDelay };
+}
+
+const PARTY = ['#ffe36a', '#ff6a8a', '#7fe8ff', '#8ff0a0', '#ffffff', '#ff9a3a', '#c79aff'];
+const frac = (x) => x - Math.floor(x);
+const hash = (i, k) => frac(Math.sin(i * 127.1 + k * 311.7) * 43758.5453);
+
+// Confetti falling down the whole screen, in front of the card. tt: seconds since it started.
+function drawConfetti(g, tt) {
+  const n = CONFIG.scorecard.confettiPieces;
+  for (let i = 0; i < n; i++) {
+    const speed = 34 + hash(i, 1) * 46;
+    const fallen = tt * speed - hash(i, 2) * (VH + 30);        // each piece starts above the screen, staggered
+    if (fallen < 0) continue;
+    const y = (fallen % (VH + 16)) - 8;
+    const x = hash(i, 3) * VW + Math.sin(tt * (2 + hash(i, 4) * 3) + i) * 6;
+    const flip = Math.sin(tt * (7 + hash(i, 5) * 6) + i) > 0;  // tumbling: wide, then edge on
+    rect(g, PARTY[i % PARTY.length], Math.round(x), Math.round(y), flip ? 3 : 1, flip ? 2 : 3);
+  }
+}
+
+// A four-pointed twinkle.
+function twinkle(g, x, y, size, color) {
+  rect(g, color, x - size, y, size * 2 + 1, 1);
+  rect(g, color, x, y - size, 1, size * 2 + 1);
+}
+
+// BONUS ROUND EARNED: a gold ribbon that unfurls across the card, with the
+// round's name on it, twinkles round it and a burst of sparks out of it.
+// tt: seconds since it started. (cx, y): the middle of its top edge.
+function drawEarnedRibbon(g, cx, y, halfWidth, name, tt) {
+  const C = CONFIG.scorecard, h = 36;
+  const open = Math.min(1, tt / C.earnedPop);
+  const hw = Math.round(halfWidth * (1 - Math.pow(1 - open, 3)));
+  if (hw < 4) return;
+  const pulse = Math.floor(tt * 6) % 2 === 0;
+  // tails behind the ends, then the band itself
+  for (const d of [-1, 1]) {
+    const x0 = cx + d * (hw - 4), x1 = cx + d * (hw + 12);
+    g.fillStyle = '#b8791e';
+    g.beginPath();
+    g.moveTo(x0, y + 5); g.lineTo(x1, y + 5); g.lineTo(x1 - d * 6, y + 5 + h / 2); g.lineTo(x1, y + 5 + h); g.lineTo(x0, y + 5 + h);
+    g.fill();
+    tri(g, '#7a4c12', [x0, y + h], [x0, y + h + 5], [cx + d * hw, y + h]);
+  }
+  rect(g, '#2a1a10', cx - hw - 1, y - 1, hw * 2 + 2, h + 2);
+  rect(g, '#f2b838', cx - hw, y, hw * 2, h);
+  rect(g, '#ffe58a', cx - hw, y, hw * 2, 2);
+  rect(g, '#c98a22', cx - hw, y + h - 3, hw * 2, 3);
+  if (tt < 0.12) rect(g, 'rgba(255,255,255,0.85)', cx - hw, y, hw * 2, h);       // the flash as it opens
+
+  if (open >= 1) {
+    const text = 'BONUS ROUND EARNED!';
+    const since = tt - C.earnedPop;
+    const bounce = since < 0.3 ? Math.round(Math.sin((since / 0.3) * Math.PI) * -3) : 0;
+    bigText(g, text, Math.round(cx - textWidth(text, { scale: 2 }) / 2), y + 6 + bounce, 2, pulse ? '#ffffff' : '#fff6c0', pulse ? '#ffe36a' : '#ffffff', '#7a2a10');
+    drawText(g, name, cx, y + 26, '#3a1c08', { align: 'center', font: 'small' });
+    // twinkles round the band
+    for (let i = 0; i < 9; i++) {
+      const phase = frac(tt * 1.3 + hash(i, 9));
+      const size = phase < 0.25 ? 1 : phase < 0.5 ? 2 : phase < 0.75 ? 1 : 0;
+      // (at the two ends, clear of the card's figures)
+      const sx = cx + (i % 2 ? 1 : -1) * (hw - 8 + Math.round(hash(i, 6) * 26)), sy = y - 7 + Math.round(hash(i, 7) * (h + 14));
+      twinkle(g, sx, sy, size, i % 3 ? '#fff6c0' : '#ffffff');
+    }
+  }
+  // sparks thrown out as it opens
+  if (tt < C.burstSeconds) {
+    const fade = tt / C.burstSeconds;
+    for (let i = 0; i < C.burstPieces; i++) {
+      if (hash(i, 14) < fade - 0.35) continue;                 // they wink out one by one
+      const angle = hash(i, 11) * Math.PI * 2, speed = 60 + hash(i, 12) * 130;
+      const x = cx + (hash(i, 13) * 2 - 1) * halfWidth * 0.8 + Math.cos(angle) * speed * tt;
+      const yy = y + h / 2 + Math.sin(angle) * speed * tt * 0.7 + 90 * tt * tt;
+      const big = hash(i, 15) < 0.4;
+      rect(g, PARTY[i % PARTY.length], Math.round(x), Math.round(yy), big ? 2 : 1, big ? 2 : 1);
+    }
+  }
+}
+
 export function drawScorecard(g, s, t, info) {
   const sc = s.score, total = totalScore(sc);
+  const C = CONFIG.scorecard, times = scorecardTimes();
+  // A level that earned its bonus round gets a celebration once the total has landed.
+  const earned = info.mode === 'cleared' && !!info.bonusName;
+  const party = earned ? t - times.earnedAt : -1;
   rect(g, 'rgba(12,11,18,0.55)', 0, 0, VW, VH);
   const px = 62, pw = VW - 124, py = 8, ph = VH - 16;
   panel(g, px, py, pw, ph);
+  if (party >= 0) {                              // the card's border lights up gold
+    const c = Math.floor(party * 6) % 2 === 0 ? '#ffe36a' : '#f2b838';
+    rect(g, c, px, py, pw, 1); rect(g, c, px, py + ph - 1, pw, 1); rect(g, c, px, py, 1, ph); rect(g, c, px + pw - 1, py, 1, ph);
+  }
   const failed = info.mode === 'failed';
   const heading = {
     tutorial: 'TUTORIAL COMPLETE',
@@ -192,7 +285,7 @@ export function drawScorecard(g, s, t, info) {
   drawText(g, under, VW / 2, py + 28, DIM, { align: 'center', font: 'small' });
 
   const lx = px + 14, rx = px + pw - 14;
-  const shown = Math.max(0, Math.min(6, Math.floor((t - 0.4) / 0.38) + 1));
+  const shown = Math.max(0, Math.min(6, Math.floor((t - C.firstRow) / C.rowStep) + 1));
   let y = py + 40;
   const row = (i, label, detail, value, color = TEXT, detailColor = DIM) => {
     if (i < shown) {
@@ -243,7 +336,7 @@ export function drawScorecard(g, s, t, info) {
   y += 4;
   if (shown > 4) {
     drawText(g, info.mode === 'tutorial' ? 'TOTAL' : info.mode === 'bonus' || info.mode === 'bonusFinal' ? 'BONUS TOTAL' : 'LEVEL TOTAL', lx, y + 4, TEXT);
-    const count = Math.min(1, Math.max(0, (t - 0.4 - 4 * 0.38) / 0.7));
+    const count = Math.min(1, Math.max(0, (t - times.countStart) / C.countSeconds));
     const shownTotal = formatScore(Math.round(total * count));
     bigText(g, shownTotal, rx - textWidth(shownTotal, { scale: 2 }), y, 2,
       failed ? '#c9c2d8' : '#fff6c0', failed ? '#8f8aa6' : GOLD);
@@ -267,11 +360,9 @@ export function drawScorecard(g, s, t, info) {
       if (info.isNewHigh && blink(t, 4)) drawText(g, 'NEW!', rx - 44, yr + 11, GOLD, { align: 'right' });
     }
     // Whether this level opened its bonus level, and what it takes if it did not.
-    if (info.mode === 'cleared') {
-      const line = info.bonusName
-        ? `UNLOCKED: ${info.bonusName}`
-        : `SCORE ${CONFIG.bonus.unlockScore} ON A LEVEL TO UNLOCK ITS BONUS ROUND`;
-      drawText(g, line, VW / 2, py + ph - 34, info.bonusName ? '#8ff0a0' : DIM, { align: 'center', font: 'small' });
+    // (A level that did earn it gets the ribbon, drawn last of all.)
+    if (info.mode === 'cleared' && !earned) {
+      drawText(g, `SCORE ${CONFIG.bonus.unlockScore} ON A LEVEL TO UNLOCK ITS BONUS ROUND`, VW / 2, py + ph - 34, DIM, { align: 'center', font: 'small' });
     }
     const prompt = {
       tutorial: `ENTER: START ${info.nextName}`,
@@ -283,6 +374,10 @@ export function drawScorecard(g, s, t, info) {
     }[info.mode];
     if (blink(t)) drawText(g, prompt, VW / 2, py + ph - 22, GOLD, { align: 'center' });
     drawText(g, info.mode === 'final' || info.mode === 'bonusFinal' ? 'ALL LEVELS CLEARED - MORE TERRITORIES ARE ON THE WAY' : 'ESC: TITLE SCREEN', VW / 2, py + ph - 10, DIM, { align: 'center', font: 'small' });
+  }
+  if (party >= 0) {
+    drawConfetti(g, party);
+    drawEarnedRibbon(g, VW / 2, py + 139, pw / 2 + 6, info.bonusName, party);
   }
   return shown;
 }

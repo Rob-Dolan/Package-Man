@@ -87,6 +87,13 @@ the driver's daydreams about getting back at thankless customers: none of it
 really happens. A round's score is added to your run total, and the next level
 follows whatever you score.
 
+When a level earns its bonus round the scorecard says so: once the total has
+counted up, a gold BONUS ROUND EARNED ribbon unfurls across the card with the
+round's name on it, confetti falls and a fanfare plays. Every scorecard except
+a level that was not cleared also counts its total up with rising blips and
+ends on a short cheer. The scorecard's timings are under `scorecard` in
+`src/config.js`.
+
 **Daydream Bonus Round: Window Break**: a 15-house street built
 from the houses of the territory you just cleared, with three windows on every
 house, and 30 packages to throw whenever you like. It opens on a card that
