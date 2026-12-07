@@ -14,6 +14,7 @@ import { levelInfo, routeForLevel, levelCleared, levelCount } from './game/level
 import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
+import { drawDreamHaze } from './render/dream.js';
 import { drawTitle, drawLesson, drawPause, drawScorecard, drawLevelBanner, drawSoundTest, scorecardTimes, TITLE_CHOICES, PAUSE_SLIDERS } from './render/screens.js';
 import { buildSoundTest, soundTestMove } from './soundtest.js';
 import { createAudio } from './audio/audio.js';
@@ -352,6 +353,7 @@ function render() {
     return;
   }
   drawScene(g, session);
+  if (session.bonus) drawDreamHaze(g, performance.now() / 1000);       // the bonus rounds are daydreams
   drawHud(g, session, { muted: audio.muted });
   if (session.tutor.active) drawLesson(g, session.tutor.active);
   // The level name, unless the level opens with its own explanation card.

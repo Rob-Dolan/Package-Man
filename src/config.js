@@ -371,5 +371,20 @@ export const CONFIG = {
     skipTo: 3.2,             // the first press of Enter jumps to here (everything shown)
   },
 
+  // The dream haze over the bonus rounds: mist round the edges of the screen.
+  dream: {
+    strength: 0.95,          // how solid the mist is at the very edge (0 = none, 1 = solid)
+    clear: 0.5,              // how far out from the middle the picture stays clear (0..1)
+    falloff: 1.2,            // higher keeps the mist nearer the edges
+    thin: 0.6,               // the mist's thinnest patches, as a share of its thickest
+    colors: ['#ffffff', '#d8c0ff'],   // it shades between these two
+    wash: 'rgba(214,196,255,0.07)',   // a faint tint over the whole street
+    drift: 7,                // pixels per second the mist slides
+    breathe: 0.12,           // how much it thins and thickens...
+    breatheSeconds: 6,       //   and how long one breath takes
+    twinkles: 16,            // sparkles drifting in the mist
+    twinkleDepth: 22,        // how far in from the edge they sit, in pixels
+  },
+
   storageKey: 'package-man.v1',
 };

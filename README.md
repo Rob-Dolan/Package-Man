@@ -87,7 +87,10 @@ Clear a level with all 15 packages delivered and at least 2500 points on that
 level, and a bonus round is played before the next level. The bonus rounds are
 the driver's daydreams about getting back at thankless customers: none of it
 really happens. A round's score is added to your run total, and the next level
-follows whatever you score.
+follows whatever you score. To show they are daydreams, a soft mist drifts
+round the edges of the screen for the whole round, with a few twinkles in it;
+the middle stays clear. Its strength, reach, colours and drift are under
+`dream` in `src/config.js`.
 
 When a level earns its bonus round the scorecard says so: once the total has
 counted up, a gold BONUS ROUND EARNED ribbon unfurls across the card with the
@@ -371,7 +374,8 @@ src/game/             simulation: world, van, packages, deliveries, foot, traffi
                       snow (snowbanks), bonus (bonus rounds and angry residents),
                       demolition (the grenade bonus round), wrecking (the wrecking
                       ball bonus round), pirates (the thief bonus round)
-src/render/           drawing: ground, scene, HUD, screens, pixel font
+src/render/           drawing: ground, scene, HUD, screens, pixel font, dream (the
+                      bonus rounds' haze)
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            audio.js (sound effects, volumes, wiring), sequencer.js,
                       instruments.js, notation.js
