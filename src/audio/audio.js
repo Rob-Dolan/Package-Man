@@ -240,6 +240,15 @@ export function createAudio() {
       noise(0.16, { filter: 'bandpass', freq: 1500, slideTo: 500, vol: 0.2, q: 1 });
       tone(220, 0.1, { type: 'square', slideTo: 90, vol: 0.1 });
     },
+    cluck() {
+      for (const d of [0, 0.09, 0.2]) tone(900 + d * 900, 0.05, { type: 'square', slideTo: 600, vol: 0.07, delay: d });
+    },
+    oink() {
+      for (const d of [0, 0.16]) {
+        tone(190, 0.12, { type: 'sawtooth', slideTo: 120, vol: 0.14, delay: d });
+        noise(0.1, { filter: 'bandpass', freq: 500, vol: 0.08, delay: d, q: 3 });
+      }
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },

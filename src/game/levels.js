@@ -61,6 +61,7 @@ export function harden(route, tier, number) {
   const rand = rng((route.seed ?? 1) * 31 + number * 7919);
 
   // --- houses: a new street order, new delivery houses, smaller porches -----
+  // (Farm buildings on lots of their own are shuffled along with the houses.)
   const deliveryCount = route.houses.filter((h) => h.deliver).length;
   const porchTypes = route.houses.filter((h) => h.deliver).map((h) => h.porch?.type || 'standard');
   for (let t = 0; t < tier; t++) {
@@ -84,7 +85,8 @@ export function harden(route, tier, number) {
   }), rand);
 
   // (Never the first house: the level name is still on screen as it goes by.)
-  const picks = shuffle(houses.map((_, i) => i).slice(1), rand).slice(0, deliveryCount).sort((a, b) => a - b);
+  const picks = shuffle(houses.map((_, i) => i).slice(1).filter((i) => !houses[i].building), rand)
+    .slice(0, deliveryCount).sort((a, b) => a - b);
   picks.forEach((hi, k) => {
     houses[hi].deliver = true;
     houses[hi].porch.type = porchTypes[k];

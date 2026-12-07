@@ -6,16 +6,24 @@ import { clamp, even, rng, vnoise } from '../util.js';
 
 const W = CONFIG.world;
 
-// Street cross-section boundaries (u), derived from config.
+// Street cross-section boundaries (u), derived from config. Most of it is the
+// same on every street, but a route can set its houses further back from the
+// road (`setback`) and move the camera to keep them in view (`anchorX`), so
+// frontU, fenceU and anchorX are set for the street in play by applyLayout().
+// Only one street is ever in play at a time.
 export const LAYOUT = (() => {
   const roadRight = W.laneWidth * 2;
   const sidewalkU0 = roadRight + W.curbWidth;
   const lawnU0 = sidewalkU0 + W.sidewalkWidth;
-  const frontU = lawnU0 + W.frontYardDepth;
-  const houseDepth = 76;
-  const fenceU = frontU + houseDepth + W.backyardDepth;
-  return { roadRight, sidewalkU0, lawnU0, frontU, houseDepth, fenceU, parkU: -22 };
+  return { roadRight, sidewalkU0, lawnU0, frontU: 0, houseDepth: 76, fenceU: 0, parkU: -22, anchorX: CONFIG.view.anchorX };
 })();
+
+export function applyLayout(route) {
+  LAYOUT.frontU = LAYOUT.lawnU0 + W.frontYardDepth + (route?.setback || 0);
+  LAYOUT.fenceU = LAYOUT.frontU + LAYOUT.houseDepth + W.backyardDepth;
+  LAYOUT.anchorX = route?.anchorX ?? CONFIG.view.anchorX;
+}
+applyLayout(null);
 
 const HOUSE_DEFAULTS = {
   lot: 150, body: 96, stories: 1,
@@ -34,7 +42,7 @@ export const screenY = (cam, v, h = 0) => rowOf(v) - Math.round(h) - cam.y;
 
 export function setCamera(cam, vanV) {
   cam.y = rowOf(vanV) - CONFIG.view.anchorY;
-  cam.x = cam.y + CONFIG.view.anchorY - CONFIG.view.anchorX;
+  cam.x = cam.y + CONFIG.view.anchorY - LAYOUT.anchorX;
 }
 
 // --- themes -------------------------------------------------------------------
@@ -44,6 +52,7 @@ const SCENERY = {
   suburb: { yard: ['oak', 'pine', 'birch', 'oak'], field: ['oak', 'pine', 'birch', 'bush', 'bush'], far: 'park' },
   beach: { yard: ['palm', 'palm', 'bush', 'grass'], field: ['palm', 'grass', 'grass', 'bush', 'grass'], far: 'beach' },
   snow: { yard: ['snowpine', 'snowpine', 'bare', 'snowpine'], field: ['snowpine', 'bare', 'snowpine', 'snowman', 'bare'], far: 'park' },
+  farm: { yard: ['oak', 'birch', 'oak', 'haybale'], field: ['haybale', 'oak', 'bush', 'haybale', 'cow'], far: 'fields' },
 };
 
 // Beach theme: where the sea meets the sand across the road (u gets smaller
@@ -57,11 +66,25 @@ export const POND_LEVEL = 0.72;
 
 // --- world building ---------------------------------------------------------
 export function buildWorld(route) {
+  applyLayout(route);
   const rand = rng(route.seed ?? 1);
   const houses = [];
+  const lots = [];             // the stretch of street each entry of route.houses takes up
+  const buildings = [];        // barns, silos and the like standing on lots of their own
   let v = W.startGap;
 
   route.houses.forEach((raw, index) => {
+    if (raw.building) {
+      // Not a house: a farm building on its own lot. It is scenery only.
+      const lot = raw.lot ?? 150;
+      lots.push({ v0: v, v1: v + lot });
+      buildings.push({
+        kind: raw.building, silo: !!raw.silo, variant: index,
+        u: LAYOUT.lawnU0 + (raw.back ?? 110), v: even(v + (raw.at ?? 0.2) * lot),
+      });
+      v += lot;
+      return;
+    }
     const def = { ...HOUSE_DEFAULTS, ...raw };
     const v0 = v, v1 = v + def.lot;
     const bv0 = even(v0 + (def.lot - def.body) / 2);
@@ -110,6 +133,7 @@ export function buildWorld(route) {
       deliveryIndex: -1,
       sprite: null,          // cached drawing, cleared when a window breaks
     });
+    lots.push({ v0, v1 });
     v = v1;
   });
 
@@ -122,8 +146,8 @@ export function buildWorld(route) {
   deliveries.forEach((h, i) => { h.deliveryIndex = i; });
 
   const obstacles = (route.obstacles || []).map((o) => {
-    const h = houses[o.house];
-    return { ...o, v: even(h.v0 + o.along * (h.v1 - h.v0)) };
+    const lot = lots[o.house];
+    return { ...o, v: even(lot.v0 + o.along * (lot.v1 - lot.v0)) };
   });
 
   // Sand drifts and sheets of ice lie on the road itself: an oval patch
@@ -142,8 +166,8 @@ export function buildWorld(route) {
 
   // Tutorial cards, in the order the van reaches them.
   const lessons = (route.lessons || []).map((l) => {
-    const h = l.house == null ? null : houses[l.house];
-    return { ...l, v: h ? even(h.v0 + (l.along ?? 0) * (h.v1 - h.v0)) : 0 };
+    const lot = l.house == null ? null : lots[l.house];
+    return { ...l, v: lot ? even(lot.v0 + (l.along ?? 0) * (lot.v1 - lot.v0)) : 0 };
   }).sort((a, b) => a.v - b.v);
 
   function houseAt(vv) {
@@ -160,15 +184,16 @@ export function buildWorld(route) {
 
   return {
     route, theme, houses, deliveries, obstacles, lessons, patches, drifts,
-    decor: buildDecor(houses, rand, lastHouseV, endV, theme),
+    decor: buildDecor(houses, rand, lastHouseV, endV, theme, buildings),
     startLineV, finishV, endV, lastHouseV,
     length: finishV - W.vanStartV,
     houseAt,
   };
 }
 
-function buildDecor(houses, rand, lastHouseV, endV, theme) {
+function buildDecor(houses, rand, lastHouseV, endV, theme, buildings) {
   const out = [];
+  for (const b of buildings) out.push(b);
   const S = SCENERY[theme];
   const pick = (list) => list[(rand() * list.length) | 0];
   const tree = (type, u, v) => out.push({ kind: 'tree', type, variant: (rand() * 4) | 0, u: Math.round(u), v: even(v) });
@@ -190,7 +215,13 @@ function buildDecor(houses, rand, lastHouseV, endV, theme) {
   field(-240, W.startGap - 24);
   field(lastHouseV + 24, endV);
 
-  if (S.far === 'beach') {
+  if (S.far === 'fields') {
+    // Farmland across the road: hay bales and cattle out in the fields.
+    for (let v = -300; v < endV; v += 34 + rand() * 40) {
+      const u = LAYOUT.parkU - 16 - rand() * 190;
+      tree(pick(['haybale', 'haybale', 'cow', 'cow', 'bush']), u, v);
+    }
+  } else if (S.far === 'beach') {
     // The beach across the street: umbrellas, towels and surfboards on the dry sand.
     for (let v = -300; v < endV; v += 16 + rand() * 20) {
       const shore = shoreU(v);
@@ -211,7 +242,11 @@ function buildDecor(houses, rand, lastHouseV, endV, theme) {
     }
   }
 
-  // Street furniture.
+  // Street furniture (a country road has none).
+  if (theme === 'farm') {
+    out.sort((a, b) => a.v - b.v);
+    return out;
+  }
   for (let v = 130; v < endV; v += 330) {
     out.push({ kind: 'lamp', u: LAYOUT.sidewalkU0 + 2, v: even(v) });
     out.push({ kind: 'lamp', u: -7, v: even(v + 165) });
@@ -259,6 +294,7 @@ export function parSeconds(world, fragileCount, fromV = null) {
   if (override && fromV == null) return override;
   const distance = fromV == null ? world.length : world.finishV - fromV;
   const drifts = world.drifts.filter((d) => fromV == null || d.v > fromV).length;
+  // (parExtra: a route's own allowance, for example for long walks up farm driveways.)
   return Math.round(distance / CONFIG.van.cruiseSpeed + P.secondsPerFragile * fragileCount
-    + CONFIG.beach.driftParSeconds * drifts + P.bufferSeconds);
+    + CONFIG.beach.driftParSeconds * drifts + P.bufferSeconds + (world.route.parExtra || 0));
 }

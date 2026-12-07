@@ -219,6 +219,18 @@ export const CONFIG = {
     damageBonus: 1,          // at the finish: points per percent of damage along the whole street
   },
 
+  // Farm country hazards.
+  farm: {
+    tractorSpeed: 28,        // a tractor crawls up our lane at this speed (the van cruises at 75)
+    tractorAhead: 300,       // how far ahead of the van it appears
+    tractorU: 72,            // the middle of the right-hand lane
+    tractorWidth: 22,
+    tractorLength: 34,
+    chickenSpeed: 46,        // chickens dart about the road in short bursts
+    pigSpeed: 13,            // pigs amble slowly from one side to the other
+    wakeDistance: 420,       // animals stand still until the van is this near
+  },
+
   // Beach town hazards.
   beach: {
     driftSpeed: 32,          // the van cannot go faster than this through a sand drift

@@ -1,7 +1,7 @@
 // The ground layer: road, sidewalks, lawns, walkways, yards, and whatever the
 // route's theme puts across the street and behind the houses (a park and woods
 // in the suburbs, a beach and dunes in the beach town, and all of it under snow
-// in the Christmas village). It is drawn per pixel into
+// in the Christmas village, and pasture, crops and gravel in farm country). It is drawn per pixel into
 // cached tiles the first time each part of the street scrolls into view.
 //
 // Low walls, hedges and fences are painted here too. A vertical face of height
@@ -68,6 +68,17 @@ const S = Object.fromEntries(Object.entries({
   shrub: '#3f7a4a', firDark: '#1f4a3a', fir: '#2c6a4c', firGap: '#17382e',
 }).map(([k, v]) => [k, pack(v)]));
 
+// Farm theme colours.
+const F = Object.fromEntries(Object.entries({
+  grass: '#74ad4c', grassDark: '#629a40', grassLight: '#88c05c', tuft: '#4f8a36', dry: '#a9b65a',
+  dirt: '#b08a5a', dirtDark: '#94724a', dirtLight: '#c6a374',
+  gravel: '#c8bfad', gravelDark: '#a69d8c', gravelLight: '#dcd5c7',
+  wheat: '#e2c25e', wheatDark: '#c9a746', wheatHi: '#f2dc86',
+  corn: '#5b9a3c', cornDark: '#467f30', cornHi: '#7ab850',
+  plow: '#8a6240', plowDark: '#73502f',
+  rail: '#9a7850', railDark: '#6f5436',
+}).map(([k, v]) => [k, pack(v)]));
+
 let TH = 'suburb';          // theme of the world being drawn
 
 const LAWNS = [
@@ -79,6 +90,7 @@ const WALKS = {
   stone: packAll(['#bfb8a8', '#9f988a', '#d0cabc']),
   brick: packAll(['#b56a50', '#8c4c39', '#c88068']),
   slate: packAll(['#8f96a3', '#6f7684', '#a5acb8']),
+  gravel: packAll(['#c8bfad', '#a69d8c', '#dcd5c7']),
   plank: packAll(['#c8a676', '#94764e', '#dcbf92']),
 };
 const FLOWERS = packAll(['#e8493c', '#f4d03a', '#f08ab0', '#f6f2e6', '#9a6ad0']);
@@ -105,7 +117,11 @@ function road(w, u, v, n) {
   const ds = v - w.startLineV, df = v - w.finishV;
   if (ds >= 0 && ds < 6 && u >= 3 && u < L.roadRight - 3) return C.white;
   if (df >= 0 && df < 24) return (((u >> 3) + Math.floor(df / 8)) & 1) ? C.white : C.checkDark;
-  if (u < 2 || u >= L.roadRight - 2) return C.gutter;
+  if (u < 2 || u >= L.roadRight - 2) return TH === 'farm' ? F.dirtDark : C.gutter;
+  if (TH === 'farm') {                  // a country road: dirt creeping in from the verges
+    const e = Math.min(u - 2, L.roadRight - 3 - u);
+    if (e < 6 && n < 80 - e * 13) return n < 24 ? F.dirtDark : F.dirt;
+  }
   // sand drifts and sheets of ice lying across the road
   for (const d of w.patches) {
     const dv = (v - d.v) / d.rv;
@@ -158,7 +174,35 @@ function snow(u, v, n) {
   return n < 26 ? S.snowShade : S.snow;
 }
 
+// --- farm theme ---------------------------------------------------------------
+function pasture(tone, u, v, n) {
+  if (n < 9) return F.tuft;
+  if (n > 248) return F.grassLight;
+  if (tone === 1 && vnoise(u / 18 + 3.1, v / 34 + 8.2) > 0.55) return F.dry;      // a sun-baked patch
+  return vnoise(u / 34 + 6.6, v / 70 + 2.4) > 0.55 ? F.grassDark : F.grass;
+}
+
+// Crops across the road and behind the houses, in blocks along the street
+// with a dirt track between them. `du` runs across the rows.
+function crops(du, v, n) {
+  const block = Math.floor(v / 380), lv = mod(v, 380);
+  if (lv < 12) return n < 60 ? F.dirtDark : F.dirt;                  // the track between two fields
+  const row = mod(du, 7) < 3;
+  switch (mod(block, 3)) {
+    case 0: return n > 236 ? F.wheatHi : row ? F.wheat : F.wheatDark;
+    case 1: return n > 240 ? F.cornHi : row ? F.corn : F.cornDark;
+    default: return row ? F.plow : F.plowDark;
+  }
+}
+
+function verge(n) {                     // the strip between road and yards: dirt, gravel and weeds
+  if (n < 36) return F.tuft;
+  if (n < 110) return F.dirtLight;
+  return n > 230 ? F.gravel : F.dirt;
+}
+
 function sidewalk(v, n) {
+  if (TH === 'farm') return verge(n);
   if (TH === 'snow' && n < 70) return n < 22 ? S.snowShade : S.snow;      // shovelled, not swept
   if (mod(v, 28) < 2) return C.walkJoint;
   if (n < 18) return C.walkDark;
@@ -205,6 +249,10 @@ function beachYard(tone, u, v, n) {
 }
 
 function meadow(u, v, n) {
+  if (TH === 'farm') {
+    if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.76 && n < 26) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
+    return pasture(0, u, v, n);
+  }
   if (TH === 'beach') return tufted(u, v, n, 0.34);
   if (TH === 'snow') return snow(u, v, n);
   if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.72 && n < 34) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
@@ -238,6 +286,18 @@ function park(u, v, n) {
 }
 
 function oppositeSide(u, v, n) {
+  if (TH === 'farm') {
+    // A grass verge, a post-and-rail fence, and fields beyond it.
+    if (u >= -CONFIG.world.curbWidth) return n < 90 ? F.dirt : F.dirtLight;
+    if (u >= -17) return verge(n);
+    if (u >= L.parkU) {
+      const h = u - L.parkU, vv = v - 2 * h;
+      if (mod(vv, 18) < 2) return F.railDark;                        // posts
+      if (h === 1 || h === 3) return F.rail;                         // two rails
+      return pasture(0, u, v, n);
+    }
+    return crops(-u, v, n);
+  }
   const beachy = TH === 'beach', W = beachy ? B : C;
   if (TH === 'snow' && u < -14 && u >= -17) return u === -17 ? S.snowHi : S.snow;      // snow lying on the wall
   if (u >= -CONFIG.world.curbWidth) return C.curbTop;
@@ -260,6 +320,7 @@ function oppositeSide(u, v, n) {
 }
 
 function lawn(tone, u, v, n) {
+  if (TH === 'farm') return pasture(tone, u, v, n);
   if (TH === 'beach') return beachYard(tone, u, v, n);
   if (TH === 'snow') return snow(u, v, n);
   const pal = LAWNS[tone] || LAWNS[0];
@@ -282,6 +343,14 @@ function divider(hs, u, v, n) {
       if (uu >= uA && uu < uB) return n < 46 ? C.hedgeDark : h >= 4 ? C.hedgeMid : C.hedgeFace;
       if (uu >= uA - 1 && uu < uA) return C.hedgeMid;
     }
+  } else if (hs.def.divider === 'rail') {                      // a post-and-rail fence
+    if (dv < 10) {
+      const h = dv >> 1, uu = u - h;
+      if (uu >= uA && uu < uB) {
+        if (mod(uu, 14) < 2) return F.railDark;
+        if (h === 1 || h === 3) return F.rail;
+      }
+    }
   } else if (dv < 10) {
     const h = dv >> 1, uu = u - h;
     if (uu >= uA && uu < uB) {
@@ -302,6 +371,10 @@ function frontYard(hs, u, v, n) {
   if (u < hs.porch.u0 && v >= wk.v0 && v < wk.v1) {
     const pal = WALKS[wk.style] || WALKS.stone;
     const dv = v - wk.v0;
+    if (wk.style === 'gravel') {                               // a long gravel drive
+      if (dv === 0 || v >= wk.v1 - 1) return F.dirtDark;
+      return n < 56 ? pal[1] : n > 206 ? pal[2] : pal[0];
+    }
     if (TH === 'snow' && (dv < 2 || v >= wk.v1 - 2 || n < 26)) return dv === 0 ? S.snowShade : S.snow;
     if (dv === 0 || v >= wk.v1 - 2) return pal[1];
     if (mod(dv, 8) === 0) return pal[1];
@@ -326,6 +399,7 @@ function frontYard(hs, u, v, n) {
 }
 
 function yardGrass(n) {
+  if (TH === 'farm') return n < 12 ? F.tuft : n > 246 ? F.grassLight : F.grass;
   if (TH === 'beach') return n < 14 ? B.sandDark : n > 244 ? B.sandLight : B.sand;
   if (TH === 'snow') return n < 30 ? S.snowShade : n > 244 ? S.snowHi : S.snow;
   if (n < 12) return C.yardTuft;
@@ -392,6 +466,7 @@ function beyondFence(u, v, n) {
     if (mod(vv, 6) === 0) return C.fenceGap;
     return n < 30 ? C.fenceDark : C.fence;
   }
+  if (TH === 'farm') return h < 12 ? F.dirtDark : crops(u - L.fenceU, v + 190, n);       // fields behind the houses
   if (TH === 'beach') {                 // dunes behind the houses
     if (h < 12) return B.wetDark;
     const rise = vnoise(u / 30 + 4.4, v / 64 + 8.8);
@@ -407,7 +482,10 @@ const inBody = (hs, u, v) => u >= L.frontU && u < L.frontU + hs.depth && v >= hs
 
 let rowV = NaN, rowHouse = null;
 function houseSide(w, u, v, n) {
-  if (u < L.sidewalkU0) return u === L.roadRight ? C.curbFace : C.curbTop;
+  if (u < L.sidewalkU0) {
+    if (TH === 'farm') return n < 90 ? F.dirt : F.dirtLight;         // no curb on a country road
+    return u === L.roadRight ? C.curbFace : C.curbTop;
+  }
   if (u < L.lawnU0) return sidewalk(v, n);
   if (u >= L.fenceU) return beyondFence(u, v, n);
   if (v !== rowV) { rowV = v; rowHouse = w.houseAt(v); }

@@ -174,7 +174,7 @@ export function updateWrecking(s, input, dt) {
     // Everything standing between where the ball was and where it is now.
     const stop = house ? Math.min(u, wall) : u;
     for (const d of s.world.decor) {
-      if (d.wrecked || d.kind === 'towel' || d.u < Math.max(before, rest) - W.ballRadius || d.u > stop + W.ballRadius) continue;
+      if (d.wrecked || d.kind === 'towel' || d.kind === 'barn' || d.kind === 'silo' || d.u < Math.max(before, rest) - W.ballRadius || d.u > stop + W.ballRadius) continue;
       if (Math.abs(d.v - v) > W.objectReach) continue;
       wreckObject(s, d);
       sw.wrecked++;

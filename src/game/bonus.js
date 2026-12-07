@@ -29,7 +29,7 @@ export function earnsBonus(levelTotal) {
 // every house three front windows.
 export function makeBonusRoute(def, territory, level) {
   const rand = rng((territory.seed ?? 1) * 17 + level * 131 + 5);
-  const pool = territory.houses.slice();
+  const pool = territory.houses.filter((h) => !h.building);          // houses only, no barns or silos
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];

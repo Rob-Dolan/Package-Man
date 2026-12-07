@@ -19,6 +19,7 @@ import { drawCarolers } from './sprites/carolers.js';
 import { drawResident } from './sprites/resident.js';
 import { drawGrenade, drawFire } from './sprites/grenade.js';
 import { getSnowbank } from './sprites/snowbank.js';
+import { getBuilding, buildingLength, drawTractor, drawChicken, drawPig } from './sprites/farm.js';
 import { bankShapes } from '../game/snow.js';
 import { previewArc } from '../game/demolition.js';
 import { drawVan } from './sprites/van.js';
@@ -58,7 +59,8 @@ function drawBankItem(g, s, bank) {
 
 function drawDecorItem(g, s, d) {
   const x = screenX(cam, d.u, d.v), y = screenY(cam, d.v);
-  if (x < -40 || x > VW + 40) return;
+  const big = d.kind === 'barn' || d.kind === 'silo';               // wide things show from further off screen
+  if (x < (big ? -130 : -40) || x > VW + (big ? 110 : 40)) return;
   if (d.wrecked) { drawWrecked(g, x, y, d, s.time); return; }           // the wrecking ball has been through
   switch (d.kind) {
     case 'tree': {
@@ -74,6 +76,12 @@ function drawDecorItem(g, s, d) {
     case 'lamp': drawLamp(g, x, y, d.u < 0 ? 1 : -1); break;
     case 'bench': drawBench(g, x, y); break;
     case 'hydrant': drawHydrant(g, x, y); break;
+    case 'barn':
+    case 'silo': {
+      const b = getBuilding(d.kind, d.variant, d.silo);
+      g.drawImage(b.canvas, x - b.ax, y - b.ay);
+      break;
+    }
     case 'umbrella': drawUmbrella(g, x, y, d.variant); break;
     case 'towel': drawTowel(g, x, y, d.variant); break;
     case 'board': drawBoard(g, x, y, d.variant); break;
@@ -107,6 +115,19 @@ function drawPackageItem(g, s, p) {
 function drawObstacleItem(g, s, o) {
   if (o.kind === 'can') {
     drawTrashCan(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.hit);
+    return;
+  }
+  if (o.kind === 'tractor') {
+    const x = screenX(cam, o.u - o.w / 2, o.v) + 9, y = screenY(cam, o.v) + 9;
+    if (y > -40 && y < VH + 60) drawTractor(g, x, y, s.time);
+    return;
+  }
+  if (o.kind === 'chicken') {
+    drawChicken(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.facing, o.step, o.variant);
+    return;
+  }
+  if (o.kind === 'pig') {
+    drawPig(g, screenX(cam, o.u, o.v), screenY(cam, o.v), o.facing, o.step);
     return;
   }
   if (o.kind === 'carolers') {
@@ -368,7 +389,8 @@ export function drawScene(g, s) {
   }
   const decor = world.decor;
   for (let i = lowerBound(decor, vBot); i < decor.length && decor[i].v <= vTop; i++) {
-    items.push({ key: depth(decor[i].u, decor[i].v), draw: drawDecorItem, ref: decor[i] });
+    // (A barn is sorted by its far end, like a house, so things in front of it show.)
+    items.push({ key: depth(decor[i].u, decor[i].v + buildingLength(decor[i].kind)), draw: drawDecorItem, ref: decor[i] });
   }
   items.push({ key: depth(s.van.u, s.van.v), draw: drawVanItem, ref: null });
   for (const p of s.packages) items.push({ key: depth(p.u, p.v) - 3, draw: drawPackageItem, ref: p });

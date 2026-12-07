@@ -3,6 +3,7 @@
 
 import { disc, ellipse, rect, poly, px, line, shade, makeCanvas, cached } from '../pixel.js';
 import { rng } from '../../util.js';
+import { drawHayBale, drawCow } from './farm.js';
 
 const GREENS = [
   { dark: '#2f6b34', mid: '#3f8a3c', light: '#58a848', hi: '#8ccc64' },
@@ -203,6 +204,7 @@ export function drawSnowman(g, x, y, variant) {
 const DRAW = {
   oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush, palm: drawPalm, grass: drawGrass,
   snowpine: drawSnowPine, bare: drawBare, snowman: drawSnowman,
+  haybale: drawHayBale, cow: drawCow,
 };
 const AX = 26, AY = 56;
 
