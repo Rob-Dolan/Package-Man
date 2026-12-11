@@ -2,13 +2,13 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "package-man-vite",
+      "name": "package-guy-vite",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5174
     },
     {
-      "name": "package-man",
+      "name": "package-guy",
       "runtimeExecutable": "node",
       "runtimeArgs": ["serve.mjs", "8080"],
       "port": 8080

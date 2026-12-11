@@ -1,4 +1,4 @@
-# Package Man
+# Package Guy
 
 A browser arcade game. Drive a brown delivery van up a street and get 15
 packages onto 15 porches: toss them from the van, or park and carry them to the

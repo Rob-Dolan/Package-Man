@@ -1,4 +1,4 @@
-// Every tuning value for Package Man lives in this file.
+// Every tuning value for Package Guy lives in this file.
 //
 // Units: the street is measured in world units. Across the street (u) one unit
 // is one screen pixel. Along the street (v) two units are one screen pixel,
@@ -386,5 +386,8 @@ export const CONFIG = {
     twinkleDepth: 22,        // how far in from the edge they sit, in pixels
   },
 
+  // The saved high score and volume settings live under this name in the
+  // browser. It keeps the game's earlier name on purpose: changing it would
+  // lose everyone's saved score and settings. Players never see it.
   storageKey: 'package-man.v1',
 };

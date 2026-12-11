@@ -70,10 +70,10 @@ export function drawTitle(g, t, high, choice) {
   rect(g, EDGE, 0, 103, VW, 1);
 
   const scale = 4;
-  const w1 = textWidth('PACKAGE', { scale }), w2 = textWidth('MAN', { scale });
+  const w1 = textWidth('PACKAGE', { scale }), w2 = textWidth('GUY', { scale });
   const x = Math.round((VW - (w1 + 16 + w2)) / 2), y = 42;
   bigText(g, 'PACKAGE', x, y, scale, '#fbf1d0', '#e6c88a');
-  bigText(g, 'MAN', x + w1 + 16, y, scale, '#7fe6d8', '#2fa39a', '#0f3a36');
+  bigText(g, 'GUY', x + w1 + 16, y, scale, '#7fe6d8', '#2fa39a', '#0f3a36');
 
   const box = cached('title:box', () => pixmap(BIG_BOX, { k: '#5a3a1e', b: '#e8bd7c', d: '#c8944c', t: '#f6ecc8', s: '#2fa39a' }));
   const bob = Math.round(Math.sin(t * 3) * 2);
