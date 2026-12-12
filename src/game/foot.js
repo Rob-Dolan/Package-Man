@@ -9,6 +9,7 @@ import { currentDelivery, porchOnScreen, resolveDelivery, popup } from './delive
 import { fragileShatter, successSparkle, dustPuff } from './particles.js';
 import { gullSteals } from './gulls.js';
 import { buryPackage } from './snow.js';
+import { crowdDriver } from './walkers.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 
@@ -27,6 +28,7 @@ export function parkVan(s) {
     moving: false,
     carrying: d && d.status === 'pending' ? d : null,
     stun: 0,
+    stunBy: null,             // what stunned him last, if not a dog ('ghost' | 'mummy' | 'skeleton')
   };
   s.mode = 'onFoot';
   s.events.push({ type: 'door' });
@@ -69,6 +71,7 @@ export function updateFoot(s, input, dt) {
   }
   const du = (input.held('ArrowRight') ? 1 : 0) - (input.held('ArrowLeft') ? 1 : 0);
   const dv = (input.held('ArrowUp') ? 1 : 0) - (input.held('ArrowDown') ? 1 : 0);
+  const u0 = dr.u, v0 = dr.v;
   dr.moving = du !== 0 || dv !== 0;
   if (dr.moving) {
     const k = du && dv ? 0.78 : 1;
@@ -85,8 +88,18 @@ export function updateFoot(s, input, dt) {
 
   // Stay on the street side of the houses and on screen.
   dr.v = clamp(dr.v, -2 * (s.cam.y + VH - 6), -2 * (s.cam.y + 34));
+  // A haunted house stands further back, behind an iron fence: its yard can
+  // only be entered and left through the gate at the front walk.
+  const lot0 = s.world.houseAt(v0);
+  let lot = s.world.houseAt(dr.v);
+  const frontOf = (h) => (h ? h.front : L.frontU) - 3;
+  const behind = (h, u) => !!h && !!h.fence && u > h.fence.u;
+  if (lot !== lot0 && (behind(lot0, u0) || behind(lot, dr.u) || dr.u > frontOf(lot))) { dr.v = v0; lot = lot0; }
+  if (lot && lot.fence && (u0 > lot.fence.u) !== (dr.u > lot.fence.u)
+    && !(dr.v > lot.fence.gate.v0 && dr.v < lot.fence.gate.v1)) dr.u = u0;
   const shift = rowOf(dr.v) - s.cam.x;
-  dr.u = clamp(dr.u, Math.max(3, 8 - shift), Math.min(L.frontU - 3, VW - 8 - shift));
+  dr.u = clamp(dr.u, Math.max(3, 8 - shift), Math.min(frontOf(lot), VW - 8 - shift));
+  crowdDriver(s, dr, u0, v0);
 
   if (input.pressed('Space') && dr.carrying) setDown(s, dr);
 
@@ -161,6 +174,7 @@ export function updateDogs(s, dt) {
         if (dog.bark <= 0) { dog.bark = 0.42; s.events.push({ type: 'bark' }); }
         if (dist < D.catchRadius && dr.stun <= 0) {
           dr.stun = CONFIG.foot.stunSeconds;
+          dr.stunBy = null;
           dog.state = 'rest';
           dog.timer = D.restSeconds;
           dog.moving = false;

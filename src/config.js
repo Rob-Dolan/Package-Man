@@ -13,7 +13,7 @@ export const CONFIG = {
     anchorY: 152,        // screen y of the van's row
   },
 
-  // The six porch types a house can have, easiest target first. Width runs
+  // The porch types a house can have, easiest target first. Width runs
   // along the street, depth is how far the porch reaches out from the front
   // wall. A route picks one per house with porch: { type: '...' }.
   porches: {
@@ -22,6 +22,7 @@ export const CONFIG = {
     wide:     { width: 58, depth: 16 },
     standard: { width: 46, depth: 18 },
     narrow:   { width: 30, depth: 18 },
+    crypt:    { width: 28, depth: 14 },   // a haunted house's porch (behind its iron fence)
     stoop:    { width: 24, depth: 12 },   // hardest: barely a doorstep
   },
 
@@ -292,13 +293,95 @@ export const CONFIG = {
     carolersLength: 12,
   },
 
+  // Haunted Hollow hazards: the fenced haunted houses, the crowd on the street
+  // and the zombie chases. (How the night looks is under `night`, below.)
+  haunted: {
+    // --- haunted houses ---
+    recess: 16,              // how much further back from the road a haunted house stands
+    fenceBack: 22,           // its iron fence stands this far in from the sidewalk
+    fenceHeight: 24,         // a package lower than this when it reaches the fence hits it. A hard, flat
+                             // throw peaks at about 18; a lob from the right-hand lane clears 24 with room to spare
+    fenceBounce: 0.25,       // speed a package keeps bouncing back off the fence
+
+    // --- the crowd ---
+    crowd: 1,                // crowd density: the share of the route's walkers that turn out. 1 is all of
+                             // them, 0.5 every other one, 0 an empty street
+    kidsPerGroup: [2, 4],    // trick-or-treaters in a group, from and to
+    kidSpeed: 30,            // walking speeds (the van cruises at 75)
+    ghostSpeed: 20,
+    mummySpeed: 11,
+    skeletonSpeed: 52,
+    skeletonPause: [0.4, 1.1],   // a skeleton stops this long between dashes, from and to
+    knockSeconds: 1.8,       // how long a group stands at a door
+    crossChance: 0.5,        // chance a group that crosses the street does so after a house
+    wakeDistance: 470,       // walkers stand still until the van is this near
+    kidPenalty: -50,         // the van reaches a trick-or-treater (who always jumps clear)
+    monsterPenalty: -25,     // the van knocks a ghost, mummy or skeleton over
+    fistSeconds: 1.3,        // how long a kid shakes a fist at the van
+    recoverSeconds: 2.4,     // how long a monster takes to get up again
+    hitAcross: 7,            // how near a thrown package must pass to hit a walker: across the street,
+    hitAlong: 11,            //   along it,
+    hitHeight: 17,           //   and no higher than this off the ground
+    touchRadius: 6,          // screen pixels: a monster this close stuns a driver on foot
+    touchRest: 3,            // seconds before the same monster can stun again
+    kidBlockRadius: 5,       // screen pixels: a driver on foot cannot walk closer to a kid than this
+    owlSeconds: [9, 17],     // an owl hoots this often, from and to
+
+    // --- zombie chases ---
+    zombie: {
+      chases: 3,             // chases in a run
+      speedShare: 0.85,      // zombie speed threshold: the share of the van's top speed at which the
+                             // zombie can no longer keep up. At or above it the gap opens; below it, it closes
+      shakeSeconds: 5,       // seconds at or above that speed to shake the zombie off, from the starting gap
+      startGap: 0.5,         // where the gap meter starts (0 = caught, 1 = shaken off)
+      closeSeconds: 2.2,     // seconds for the zombie to close the starting gap on a van standing still.
+                             // The nearer the van is to the speed it needs, the longer this takes. (At 2.2,
+                             // one crash early in a chase can just be survived; a second cannot)
+      warnSeconds: 1.4,      // how long the warning flashes when a chase starts
+      penalty: -100,         // points lost when the zombie catches the van
+      stopSeconds: 3,        // how long the van is held
+      trail: 190,            // how far behind the van the zombie is with the gap meter full
+      span: 950,             // street a chase may take up. It is planned so that no fragile delivery
+                             // falls inside it, and a zombie still chasing at the end of it gives up
+      fragileBefore: 280,    // no chase from this far short of a fragile delivery's porch...
+      fragileAfter: 110,     //   to this far past it
+      firstAfter: 380,       // no chase before the van has gone this far up the street
+    },
+  },
+
+  // Night (Haunted Hollow). The street is drawn as usual, then darkened to the
+  // ambient colour everywhere a light does not reach.
+  night: {
+    ambient: '#56629c',      // moonlight: the colour unlit things are multiplied by (darker = darker night)
+    headlightLength: 250,    // how far ahead the van's headlights reach
+    headlightSpread: 0.34,   // how fast the beam widens
+    vanGlow: 30,             // radius of the pool of light round the van, in pixels
+    lampRadius: 46,          // the pool under a street lamp
+    porchRadius: 24,         // a porch light
+    deliveryRadius: 34,      // ...and the one at the next delivery house
+    pumpkinRadius: 11,       // a jack-o'-lantern (it flickers)
+    windowRadius: 13,        // a haunted house's glowing window
+    walkerRadius: 9,         // the glow sticks and lanterns the walkers carry
+    packageRadius: 9,        // a package in flight
+    lampEvery: 190,          // a street lamp this often along each side
+    fog: 0.2,                // how thick the drifting fog is (0 = none)
+    fogDrift: 9,             // pixels per second it slides
+    fogColor: '#b9c6e6',
+    bats: 3,                 // bats circling each haunted house
+  },
+
   // Par time. A clean run at cruise speed should finish close to it:
   //   route length / cruiseSpeed + secondsPerFragile x fragile packages + buffer
   // Set a number in overrideSeconds[routeId] to hand-pick par for a route.
   par: {
     secondsPerFragile: 5,
     bufferSeconds: 2,
-    overrideSeconds: {},
+    overrideSeconds: {
+      // Haunted Hollow has the tightest par in the game. The formula would give
+      // 83 seconds. A clean run that floors it between deliveries and through the
+      // three chases takes about 55; one that only cruises takes about 66 and misses it.
+      'haunted-hollow': 62,
+    },
   },
 
   // Tutorial level: each explanation card pauses the game until Enter is pressed.
@@ -334,6 +417,7 @@ export const CONFIG = {
       'beach-town': { tempo: 160, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
       'christmas-village': { tempo: 104, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
       'farm-country': { tempo: 126, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
+      'haunted-hollow': { tempo: 132, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1, chase: 1 } },
       bonus: { tempo: 108, volume: 1, mix: { lead: 1, harmony: 1, bass: 1, drums: 1, layer: 1 } },
     },
     defaultTown: 'maple-heights',   // played on a level whose route names no song
@@ -351,6 +435,8 @@ export const CONFIG = {
     layerFade: 0.6,          // seconds for that layer to fade in or out
     finalStretch: { packages: 3, tempoScale: 1.08 },    // the last few packages of a route play faster
     onFootFade: 0.3,         // seconds for lead and harmony to drop out when the driver gets out
+    // A zombie chase (Haunted Hollow): the song speeds up and its pounding chase part comes in.
+    chase: { tempoScale: 1.22, fade: 0.35 },
     // Paused: the song keeps playing, muffled and quieter.
     pause: { cutoff: 650, q: 0.7, level: 0.5, fade: 0.25 },
     openCutoff: 20000,       // the same filter when not paused

@@ -5,13 +5,14 @@ import mapleHeights from './maple-heights.js';
 import beachTown from './beach-town.js';
 import christmasVillage from './christmas-village.js';
 import farmCountry from './farm-country.js';
+import hauntedHollow from './haunted-hollow.js';
 import rookieRow from './rookie-row.js';
 import windowBreak from './daydream-window-break.js';
 import bombSquad from './daydream-bomb-squad.js';
 import wreckingBall from './daydream-wrecking-ball.js';
 import porchPirates from './daydream-porch-pirates.js';
 
-export const TERRITORIES = [mapleHeights, beachTown, christmasVillage, farmCountry];
+export const TERRITORIES = [mapleHeights, beachTown, christmasVillage, farmCountry, hauntedHollow];
 
 // Bonus levels, played between levels by a player who clears a level with a
 // high enough score. The first bonus slot (after level 1) uses the first entry,

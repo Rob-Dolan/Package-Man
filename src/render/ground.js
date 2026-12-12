@@ -9,7 +9,7 @@
 // the functions below find the face a ground pixel is hidden behind.
 
 import { CONFIG } from '../config.js';
-import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL, shoreU } from '../game/world.js';
+import { LAYOUT as L, parkPathCenter, parkPond, POND_LEVEL, shoreU, moonSpot, MOON_CELL } from '../game/world.js';
 import { hash2, vnoise, mod } from '../util.js';
 import { makeCanvas } from './pixel.js';
 
@@ -79,6 +79,24 @@ const F = Object.fromEntries(Object.entries({
   rail: '#9a7850', railDark: '#6f5436',
 }).map(([k, v]) => [k, pack(v)]));
 
+// Haunted Hollow colours. (The night itself is added afterwards, in render/night.js.)
+const H = Object.fromEntries(Object.entries({
+  grass: '#6f7c40', grassAlt: '#677438', grassDark: '#58652f', grassHi: '#8a9650',
+  dry: '#8a8444', dryAlt: '#807a3e',
+  grave: '#5c6c3c', graveDark: '#50603a', graveTuft: '#42522e',
+  water: '#27407a', waterDeep: '#1f3468', waterHi: '#6a8ad0', waterEdge: '#3a5a8a',
+  moon: '#fbf6d8', moonEdge: '#d8d8c0',
+  mud: '#5a4a3a', mudDark: '#4a3c30',
+  fenceBase: '#22202a',
+  bare: '#3a2c26', bareGap: '#241e1e',
+}).map(([k, v]) => [k, pack(v)]));
+const LEAVES = packAll(['#c8742a', '#a8522a', '#d8a23a', '#8a3a22']);
+const AUTUMN_WOODS = [
+  packAll(['#7a3a1e', '#b0562a', '#e08a34']),
+  packAll(['#6a4a22', '#a07a2a', '#d8b03e']),
+  packAll(['#5a2a22', '#8a3a26', '#b8522e']),
+];
+
 let TH = 'suburb';          // theme of the world being drawn
 
 const LAWNS = [
@@ -147,6 +165,11 @@ function road(w, u, v, n) {
     if (e < 4) return n < 60 ? S.snowShade : S.snow;
     if (e < 10 && n < 120 - e * 11) return n < 30 ? S.slushDark : S.slush;
   }
+  if (TH === 'haunted') {               // fallen leaves blown to the edges of the road
+    const e = Math.min(u - 2, L.roadRight - 3 - u);
+    if (e < 9 && n < 84 - e * 9) return LEAVES[n & 3];
+    if (n < 3) return LEAVES[(u + v) & 3];
+  }
   if (TH === 'beach') {                 // sand dusting the edges of the road
     const e = Math.min(u - 2, L.roadRight - 3 - u);
     if (e < 7 && n < 76 - e * 10) return n < 20 ? B.roadSandDark : B.roadSand;
@@ -201,8 +224,42 @@ function verge(n) {                     // the strip between road and yards: dir
   return n > 230 ? F.gravel : F.dirt;
 }
 
+// --- haunted theme --------------------------------------------------------------
+// An autumn lawn: tired grass under drifts of fallen leaves.
+function autumnLawn(tone, u, v, n) {
+  const drift = vnoise(u / 14 + 4.2, v / 30 + 1.7);
+  if (n < (drift > 0.64 ? 150 : drift > 0.48 ? 40 : 9)) return LEAVES[hash2(u * 3, v * 5) & 3];
+  if (n > 248) return H.grassHi;
+  if (tone === 1) return ((u - L.lawnU0) >> 3) & 1 ? H.dry : H.dryAlt;
+  return ((u - L.lawnU0) >> 3) & 1 ? H.grass : H.grassAlt;
+}
+
+// The graveyard across the street: rough grass, a pond with the moon in it.
+function graveyard(u, v, n) {
+  const pond = parkPond(u, v);
+  if (pond > POND_LEVEL) {
+    if (pond < POND_LEVEL + 0.014) return H.waterEdge;
+    const m = moonSpot(Math.floor(v / MOON_CELL));
+    if (m) {
+      const dx = (u - m.u) - 0.5 * (v - m.v), dy = 0.5 * (v - m.v), q = dx * dx + dy * dy;
+      if (q < 54) return mod(v, 8) < 2 && q > 12 ? H.waterHi : q < 34 ? H.moon : H.moonEdge;      // the moon, cut by ripples
+      // its light, broken up on the water toward the viewer
+      if (dy > 0 && dy < 26 && mod(v, 10) < 3 && Math.abs(dx + ((v >> 3) & 3) - 1) < 7 - dy * 0.24) return H.moonEdge;
+    }
+    if (hash2(u >> 2, v >> 2) < 20 && ((u + (v >> 1)) & 3) < 2 && (v & 6) === 0) return H.waterHi;
+    return pond > POND_LEVEL + 0.07 ? H.waterDeep : H.water;
+  }
+  if (pond > POND_LEVEL - 0.03) return n < 40 ? H.mudDark : H.mud;
+  const d = Math.abs(u - parkPathCenter(v));
+  if (d < 6) return d > 4.6 ? C.pathEdge : n < 30 ? C.pathDark : C.path;
+  if (n < 16) return LEAVES[hash2(u * 3, v * 5) & 3];
+  if (n < 30) return H.graveTuft;
+  return vnoise(u / 40 + 3.3, v / 80 + 7.7) > 0.5 ? H.graveDark : H.grave;
+}
+
 function sidewalk(v, n) {
   if (TH === 'farm') return verge(n);
+  if (TH === 'haunted' && n < 15) return LEAVES[n & 3];
   if (TH === 'snow' && n < 70) return n < 22 ? S.snowShade : S.snow;      // shovelled, not swept
   if (mod(v, 28) < 2) return C.walkJoint;
   if (n < 18) return C.walkDark;
@@ -255,6 +312,7 @@ function meadow(u, v, n) {
   }
   if (TH === 'beach') return tufted(u, v, n, 0.34);
   if (TH === 'snow') return snow(u, v, n);
+  if (TH === 'haunted') return autumnLawn(1, u, v, n);
   if (vnoise(u / 22 + 50.5, v / 44 + 9.1) > 0.72 && n < 34) return FLOWERS[hash2(u >> 1, v >> 2) % 5];
   if (n < 12) return C.parkTuft;
   if (n > 247) return C.parkHi;
@@ -316,13 +374,14 @@ function oppositeSide(u, v, n) {
     if (h === 2) return W.wallJoint;
     return mod(vv + (h > 2 ? 8 : 0), 16) < 2 ? W.wallJoint : W.wallFace;
   }
-  return beachy ? beach(u, v, n) : park(u, v, n);
+  return beachy ? beach(u, v, n) : TH === 'haunted' ? graveyard(u, v, n) : park(u, v, n);
 }
 
 function lawn(tone, u, v, n) {
   if (TH === 'farm') return pasture(tone, u, v, n);
   if (TH === 'beach') return beachYard(tone, u, v, n);
   if (TH === 'snow') return snow(u, v, n);
+  if (TH === 'haunted') return autumnLawn(tone, u, v, n);
   const pal = LAWNS[tone] || LAWNS[0];
   if (n < 10) return pal[2];
   if (n > 248) return pal[3];
@@ -367,6 +426,7 @@ function frontYard(hs, u, v, n) {
     if (c) return c;
   }
   if (u >= hs.porch.u0 && v >= hs.porch.v0 && v < hs.porch.v1) return C.underPorch;
+  if (hs.fence && (u === hs.fence.u || u === hs.fence.u + 1) && v >= hs.fence.v0 && v < hs.fence.v1) return H.fenceBase;
   const wk = hs.walk;
   if (u < hs.porch.u0 && v >= wk.v0 && v < wk.v1) {
     const pal = WALKS[wk.style] || WALKS.stone;
@@ -389,8 +449,9 @@ function frontYard(hs, u, v, n) {
     if (vnoise(u / 9 + hs.index * 3.1, v / 18) > 0.8) return C.driveStain;
     return n > 244 ? C.walkLight : C.drive;
   }
-  if (u >= L.frontU - 7 && v >= hs.bv0 && v < hs.bv1) {
+  if (u >= hs.front - 7 && v >= hs.bv0 && v < hs.bv1) {
     const fh = hash2(u >> 1, (v >> 2) + hs.index * 17);
+    if (TH === 'haunted') return fh < 70 ? LEAVES[fh & 3] : n < 60 ? C.mulchDark : C.mulch;      // dead beds full of leaves
     if (TH === 'snow') return fh < 96 ? ((n & 1) ? S.snowHi : S.shrub) : S.snowShade;      // shrubs under snow
     if (fh < 96) return (n & 1) ? FLOWERS[(fh + hs.index) % 5] : C.leaf;
     return n < 60 ? C.mulchDark : C.mulch;
@@ -402,6 +463,7 @@ function yardGrass(n) {
   if (TH === 'farm') return n < 12 ? F.tuft : n > 246 ? F.grassLight : F.grass;
   if (TH === 'beach') return n < 14 ? B.sandDark : n > 244 ? B.sandLight : B.sand;
   if (TH === 'snow') return n < 30 ? S.snowShade : n > 244 ? S.snowHi : S.snow;
+  if (TH === 'haunted') return n < 22 ? LEAVES[n & 3] : n > 246 ? H.grassHi : H.grassDark;
   if (n < 12) return C.yardTuft;
   if (n > 247) return C.yardHi;
   return C.yard;
@@ -450,6 +512,14 @@ function woods(u, v) {
     if (bx + by < -3) return best < 20 ? S.snowHi : S.snow;
     return bx + by > 5 || best > 30 ? S.firDark : S.fir;
   }
+  if (TH === 'haunted') {               // autumn woods, with bare trees among them
+    if (best > 48) return H.bareGap;
+    if (bh % 4 === 3) return best < 9 || Math.abs(bx - by) < 1.2 || Math.abs(bx + by) < 1.2 ? H.bare : H.bareGap;
+    const pal = AUTUMN_WOODS[bh % 3];
+    if (bx + by < -4) return pal[2];
+    if (bx + by > 5 || best > 30) return pal[0];
+    return pal[1];
+  }
   if (best > 48) return C.woodsGap;
   const pal = WOODS[bh % 3];
   if (bx + by < -4) return pal[2];
@@ -478,7 +548,7 @@ function beyondFence(u, v, n) {
   return woods(u, v);
 }
 
-const inBody = (hs, u, v) => u >= L.frontU && u < L.frontU + hs.depth && v >= hs.bv0 && v < hs.bv1;
+const inBody = (hs, u, v) => u >= hs.front && u < hs.front + hs.depth && v >= hs.bv0 && v < hs.bv1;
 
 let rowV = NaN, rowHouse = null;
 function houseSide(w, u, v, n) {
@@ -491,8 +561,8 @@ function houseSide(w, u, v, n) {
   if (v !== rowV) { rowV = v; rowHouse = w.houseAt(v); }
   const hs = rowHouse;
   if (!hs) return meadow(u, v, n);
-  if (u < L.frontU) return frontYard(hs, u, v, n);
-  const back = L.frontU + hs.depth;
+  if (u < hs.front) return frontYard(hs, u, v, n);
+  const back = hs.front + hs.depth;
   if (u < back && v >= hs.bv0 && v < hs.bv1) return C.foundation;
   const c = u < back ? yardGrass(n) : backYard(hs, u, v, n, back);
   // the house's cast shadow falls toward the viewer and to the right

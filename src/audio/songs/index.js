@@ -8,11 +8,12 @@ import mapleHeights from './maple-heights.js';
 import beachTown from './beach-town.js';
 import christmasVillage from './christmas-village.js';
 import farmCountry from './farm-country.js';
+import hauntedHollow from './haunted-hollow.js';
 import daydream from './daydream.js';
 
 export { JINGLES } from './jingles.js';
 export { DRUM_PATTERNS } from './drums.js';
 
 export const SONGS = Object.fromEntries(
-  [title, tutorial, scorecard, mapleHeights, beachTown, christmasVillage, farmCountry, daydream].map((s) => [s.id, s]),
+  [title, tutorial, scorecard, mapleHeights, beachTown, christmasVillage, farmCountry, hauntedHollow, daydream].map((s) => [s.id, s]),
 );

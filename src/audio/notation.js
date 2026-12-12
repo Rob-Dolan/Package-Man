@@ -8,7 +8,8 @@
 //   tempo      beats per minute
 //   stepsPerBeat, beatsPerBar   4 and 4 unless given (12/8 is 3 and 4)
 //   swing      0..0.5: how far the off-beat half of each beat is pushed late
-//   parts      { lead, harmony, bass, layer }: each { inst, octave, step, gate, vol, echo }
+//   parts      { lead, harmony, bass, layer, chase }: each { inst, octave, step, gate, vol, echo }
+//              (layer is only heard during a streak, chase only during a zombie chase)
 //              inst     an instrument from instruments.js
 //              octave   the octave of scale degree 1
 //              step     the length of a note that does not give one, in steps
@@ -39,7 +40,7 @@ export const SCALES = {
 };
 const ROOTS = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 
-export const PARTS = ['lead', 'harmony', 'bass', 'layer'];
+export const PARTS = ['lead', 'harmony', 'bass', 'layer', 'chase'];
 
 export function parseKey(key) {
   const [root, scale] = key.split(' ');

@@ -12,6 +12,7 @@ import { createSession, updateSession } from './game/session.js';
 import { totalScore } from './game/deliveries.js';
 import { levelInfo, routeForLevel, levelCleared, levelCount } from './game/levels.js';
 import { bonusForLevel, earnsBonus, makeBonusRoute } from './game/bonus.js';
+import { chasing } from './game/zombies.js';
 import { drawScene } from './render/scene.js';
 import { drawHud } from './render/hud.js';
 import { drawDreamHaze } from './render/dream.js';
@@ -75,13 +76,14 @@ function newAttract() {
 }
 
 // --- music -----------------------------------------------------------------------
-const NO_REACTION = { layer: false, onFoot: false, fast: false };
+const NO_REACTION = { layer: false, onFoot: false, fast: false, chase: false };
 
 // The song for whatever is being played: the bonus song, or the one the route names.
 const trackFor = (s) => (s.bonus ? 'bonus' : s.route.music || CONFIG.music.defaultTown);
 
 // The music follows the game: an extra layer during a streak, lead and harmony
-// dropped while the driver is on foot, and a faster tempo for the last few packages.
+// dropped while the driver is on foot, a faster tempo for the last few packages,
+// and a faster, pounding version while a zombie is chasing the van.
 function musicReactions() {
   const s = session, M = CONFIG.music;
   const streak = s.bonus && s.bonus.kind === 'pirates' ? s.bonus.multiplier : s.streak;
@@ -90,6 +92,7 @@ function musicReactions() {
     layer: streak >= M.streakAt,
     onFoot: s.mode === 'onFoot',
     fast: !s.bonus && s.deliveries.length > M.finalStretch.packages && left <= M.finalStretch.packages,
+    chase: chasing(s),             // a zombie is after the van
   });
 }
 

@@ -2,7 +2,7 @@
 // windows, sliding, and coming to rest.
 //
 // `fx` receives what happens so the session can score it and play effects:
-//   fx.impact(p, kind, info)  kind: 'ground' | 'wall' | 'window'
+//   fx.impact(p, kind, info)  kind: 'ground' | 'wall' | 'window' | 'fence'
 //   fx.rest(p)                the package has stopped moving
 
 import { CONFIG } from '../config.js';
@@ -63,7 +63,7 @@ function settleBesidePorch(world, p) {
   if (!house || onPorch(house, p.u, p.v)) return;
   const po = house.porch, o = CONFIG.package.porchOverhang;
   const alongside = p.v >= po.v0 - o && p.v <= po.v1 + o;            // level with the porch front
-  const abreast = p.u >= po.u0 - o && p.u <= L.frontU + 1;            // level with one of its ends
+  const abreast = p.u >= po.u0 - o && p.u <= house.front + 1;         // level with one of its ends
   if (alongside && p.u < po.u0 - o && p.u > po.u0 - o - HALF) p.u = po.u0 - o - HALF;
   else if (abreast && p.v < po.v0 - o && p.v > po.v0 - o - HALF) p.v = po.v0 - o - HALF;
   else if (abreast && p.v > po.v1 + o && p.v < po.v1 + o + HALF) p.v = po.v1 + o + HALF;
@@ -96,10 +96,26 @@ function stepPackage(s, p, dt, fx) {
   }
   let nu = p.u + p.vu * dt, nv = p.v + p.vv * dt;
 
+  // The iron fence across a haunted house's front yard: anything lower than
+  // its top is stopped by it, so only a lob gets over.
+  const lot = world.houseAt(nv);
+  if (lot && lot.fence && p.vu > 0 && nv >= lot.fence.v0 && nv <= lot.fence.v1) {
+    const line = lot.fence.u - HALF;
+    if (p.u <= line && nu > line && nh < lot.fence.height) {
+      nu = line;
+      p.vu = -p.vu * CONFIG.haunted.fenceBounce;
+      p.vv *= 0.5;
+      p.spinRate *= 0.5;
+      fx.impact(p, 'fence', { house: lot, speed: Math.abs(p.vu) });
+      p.touched = true;
+      if (p.state === 'broken') { p.u = nu; p.v = nv; p.h = nh; return; }
+    }
+  }
+
   // Front wall of a house (and any window in it).
-  const front = L.frontU - HALF;
+  const front = (lot ? lot.front : L.frontU) - HALF;
   if (p.vu > 0 && p.u <= front && nu > front) {
-    const hs = world.houseAt(nv);
+    const hs = lot;
     if (hs && nv >= hs.bv0 && nv <= hs.bv1) {
       // Any window on any house breaks, but only under a top-speed throw.
       // (In a window-smashing bonus level any throw will do.)
@@ -121,7 +137,7 @@ function stepPackage(s, p, dt, fx) {
   // Past the house fronts: side walls, then the back fence.
   if (nu > L.frontU) {
     const hs = world.houseAt(nv);
-    if (hs && nv >= hs.bv0 && nv <= hs.bv1 && nu < L.frontU + hs.depth) {
+    if (hs && nv >= hs.bv0 && nv <= hs.bv1 && nu > hs.front && nu < hs.front + hs.depth) {
       nv = p.v;
       p.vv = -p.vv * 0.3;
     }

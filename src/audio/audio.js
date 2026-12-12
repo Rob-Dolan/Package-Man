@@ -301,6 +301,81 @@ export function createAudio() {
       tone(base * 2, 0.2, { type: 'triangle', vol: 0.12, delay: 0.14 });
       noise(0.08, { freq: 900, vol: 0.12 });
     },
+    // --- Haunted Hollow ---
+    zombieGroan() {                                // a long, low, rattling moan
+      tone(84, 1.0, { type: 'sawtooth', slideTo: 56, vol: 0.2, attack: 0.09 });
+      tone(126, 0.9, { type: 'square', slideTo: 82, vol: 0.05, attack: 0.12 });
+      noise(1.0, { filter: 'bandpass', freq: 460, slideTo: 250, vol: 0.16, q: 3, attack: 0.1 });
+      for (let k = 0; k < 6; k++) noise(0.05, { filter: 'bandpass', freq: 700, vol: 0.07, q: 4, delay: 0.2 + k * 0.11 });
+    },
+    wail() {                                       // a ghost: up, and a long way down
+      for (const detune of [0, 7]) {
+        tone(440 + detune, 0.5, { type: 'sine', slideTo: 900 + detune, vol: 0.085, attack: 0.16 });
+        tone(900 + detune, 0.8, { type: 'sine', slideTo: 370 + detune, vol: 0.085, attack: 0.04, delay: 0.46 });
+      }
+      noise(1.1, { filter: 'bandpass', freq: 1800, slideTo: 900, vol: 0.03, q: 2, attack: 0.3 });
+    },
+    bones(e) {                                     // a skeleton coming apart: a clatter of dry knocks
+      const vol = e.soft ? 0.05 : 0.13, n = e.soft ? 5 : 10;
+      for (let k = 0; k < n; k++) {
+        const d = k * 0.042 + Math.random() * 0.02;
+        tone(650 + Math.random() * 1100, 0.035, { type: 'triangle', vol, delay: d });
+        noise(0.02, { filter: 'bandpass', freq: 2400, vol: vol * 0.5, q: 2, delay: d });
+      }
+    },
+    trickOrTreat() {                               // kids calling at a door: "trick or TREAT!", two voices
+      const chant = [[0, 0.1, 660], [0.13, 0.08, 660], [0.23, 0.09, 587], [0.36, 0.34, 880]];
+      for (const [shift, pitch] of [[0, 1], [0.03, 1.19]]) {
+        for (const [d, len, f] of chant) {
+          tone(f * pitch, len, { type: 'square', slideTo: f * pitch * (len > 0.2 ? 0.9 : 1.04), vol: 0.05, delay: d + shift, attack: 0.012 });
+          noise(0.03, { filter: 'highpass', freq: 4200, vol: 0.02, delay: d + shift });
+        }
+      }
+    },
+    owl() {                                        // hoo ... hoo-hoo
+      for (const [d, len, f] of [[0, 0.3, 392], [0.56, 0.15, 392], [0.78, 0.42, 370]]) {
+        tone(f, len, { type: 'sine', slideTo: f * 0.88, vol: 0.1, attack: 0.07, delay: d });
+        tone(f * 2, len, { type: 'sine', slideTo: f * 1.76, vol: 0.012, attack: 0.07, delay: d });
+      }
+    },
+    moan() {                                       // a mummy
+      tone(150, 0.55, { type: 'sawtooth', slideTo: 104, vol: 0.13, attack: 0.1 });
+      noise(0.5, { filter: 'bandpass', freq: 600, slideTo: 380, vol: 0.08, q: 3, attack: 0.08 });
+    },
+    bump() {                                       // the van stopping short of a walker
+      tone(130, 0.16, { type: 'sine', slideTo: 60, vol: 0.3 });
+      noise(0.12, { freq: 800, slideTo: 300, vol: 0.2 });
+      tone(880, 0.25, { type: 'sawtooth', slideTo: 660, vol: 0.06, delay: 0.02 });      // tyres
+    },
+    kidAngry() {                                   // "hey!"
+      tone(620, 0.11, { type: 'sawtooth', slideTo: 780, vol: 0.09 });
+      tone(780, 0.2, { type: 'sawtooth', slideTo: 520, vol: 0.09, delay: 0.11 });
+    },
+    yelp() {                                       // a kid hit by a package, and candy scattering
+      tone(900, 0.14, { type: 'square', slideTo: 1500, vol: 0.07 });
+      for (let k = 0; k < 5; k++) tone(2400 + Math.random() * 1800, 0.04, { type: 'sine', vol: 0.05, delay: 0.12 + k * 0.05 });
+    },
+    clang() {                                      // a package off the iron fence
+      for (const [f, len, vol] of [[523, 0.35, 0.12], [1318, 0.28, 0.08], [1975, 0.2, 0.05], [2790, 0.14, 0.03]]) tone(f, len, { type: 'triangle', vol });
+      tone(523, 0.06, { type: 'square', vol: 0.1 });
+      noise(0.05, { filter: 'highpass', freq: 3000, vol: 0.14 });
+    },
+    spooked() { tone(880, 0.22, { type: 'triangle', slideTo: 220, vol: 0.14 }); },
+    chaseStart() {                                 // three rising stabs over a thump
+      [392, 466.16, 554.37].forEach((f, k) => {
+        tone(f, 0.12, { type: 'square', vol: 0.1, delay: k * 0.1 });
+        tone(f / 2, 0.12, { type: 'sawtooth', vol: 0.08, delay: k * 0.1 });
+      });
+      tone(70, 0.4, { type: 'sine', slideTo: 40, vol: 0.3 });
+    },
+    chaseCaught() {
+      noise(0.4, { freq: 900, slideTo: 150, vol: 0.4 });
+      tone(98, 0.5, { type: 'sawtooth', slideTo: 50, vol: 0.25 });
+      SFX.zombieGroan();
+    },
+    chaseEscaped() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.13, delay: k * 0.07 }));
+    },
     lesson() {
       [659.25, 880, 1174.66].forEach((f, k) => tone(f, 0.14, { type: 'triangle', vol: 0.14, delay: k * 0.08 }));
     },
@@ -402,12 +477,12 @@ export function createAudio() {
       const seconds = this.jingle('bonusSwirl');
       this.music(id, { delay: Math.max(0, seconds - M.bonusLeadIn), restart: true });
     },
-    // How the music reacts to play: { layer, onFoot, fast }, any of them.
+    // How the music reacts to play: { layer, onFoot, fast, chase }, any of them.
     react(next) {
       wantedReact = { ...wantedReact, ...next };
       if (seq) seq.setReact(next);
     },
-    get reacting() { return seq ? seq.react : { layer: false, onFoot: false, fast: false, ...wantedReact }; },
+    get reacting() { return seq ? seq.react : { layer: false, onFoot: false, fast: false, chase: false, ...wantedReact }; },
     // Paused: the song carries on, muffled and quieter.
     setPaused(on) {
       if (on === paused) return;

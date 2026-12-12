@@ -41,7 +41,8 @@ export function makeBonusRoute(def, territory, level) {
   const picked = Array.from({ length: def.houses }, (_, i) => pool[i % pool.length]);
   const houses = picked.map((h, i) => {
     const copy = { ...h };
-    for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank']) delete copy[key];
+    for (const key of ['deliver', 'fragile', 'dog', 'gull', 'snowbank', 'fence']) delete copy[key];
+    if (copy.haunted) copy.recess = 0;                       // (a haunted house keeps its looks, not its set-back)
     if (def.kind === 'windows') {
       // The door goes to one side so three windows fit along the front wall.
       const left = i % 2 === 0;

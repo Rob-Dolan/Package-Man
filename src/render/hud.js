@@ -9,6 +9,7 @@ import { drawPackageIcon, drawFlameIcon, drawFragileBadge } from './sprites/mark
 import { gullWatching } from '../game/gulls.js';
 import { hasSnowbank } from '../game/snow.js';
 import { streetDamage } from '../game/demolition.js';
+import { chasing } from '../game/zombies.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 export const HUD_HEIGHT = 19;
@@ -125,15 +126,22 @@ export function drawHud(g, s, opts = {}) {
   if (s.notice) { hint = s.notice.text; hintColor = s.notice.color; }
   else if (s.mode === 'onFoot') {
     const dr = s.driver;
-    if (dr.stun > 0) { hint = 'THE DOG GOT YOU!'; hintColor = '#ffb02e'; }
+    if (dr.stun > 0 && dr.stunBy) { hint = `A ${dr.stunBy.toUpperCase()} SPOOKED YOU!`; hintColor = '#c4e2ff'; }
+    else if (dr.stun > 0) { hint = 'THE DOG GOT YOU!'; hintColor = '#ffb02e'; }
     else if (dr.carrying) hint = dr.carrying.fragile ? 'CARRY IT TO THE PORCH - SPACE: SET DOWN' : 'ARROWS: WALK - SPACE: SET DOWN';
     else hint = 'WALK BACK TO THE VAN';
+  } else if (chasing(s)) {
+    hint = s.chase.fast ? 'KEEP IT FLOORED - THE ZOMBIE IS FALLING BEHIND' : 'HOLD UP: GO FASTER OR THE ZOMBIE CATCHES YOU';
+    hintColor = s.chase.fast ? '#8ff0a0' : '#ff9a8a';
   } else if (s.mode === 'driving' && d && d.fragile && porchOnScreen(s, d.house)) {
     hint = 'FRAGILE! PRESS P TO PARK AND CARRY IT';
     hintColor = '#ff9a8a';
   } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && gullWatching(s, d.house)) {
     hint = 'SEAGULL! ONLY THE PORCH IS SAFE HERE';
     hintColor = '#bfe8ff';
+  } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && d.house.fence) {
+    hint = 'IRON FENCE! LOB IT OVER FROM THE RIGHT LANE';
+    hintColor = '#d8d0ff';
   } else if (s.mode === 'driving' && d && porchOnScreen(s, d.house) && hasSnowbank(d.house)) {
     hint = 'DEEP SNOW! AIM FOR THE PORCH OR THE WALK';
     hintColor = '#d8ecff';
@@ -150,6 +158,36 @@ export function drawHud(g, s, opts = {}) {
     const cx = VW / 2 + 20;
     rect(g, 'rgba(21,19,29,0.82)', cx - w / 2 - 4, VH - 12, w + 8, 9);
     drawText(g, hint, cx, VH - 10, hintColor, { font: 'small', align: 'center' });
+  }
+
+  // A zombie chase: the gap meter, and a flashing warning as it starts.
+  if (chasing(s)) {
+    const C = s.chase, Z = CONFIG.haunted.zombie;
+    const w = 132, x = Math.round((VW - w) / 2), y = HUD_HEIGHT + 5;
+    rect(g, 'rgba(21,19,29,0.86)', x - 22, y - 3, w + 44, 15);
+    rect(g, C.fast ? '#3f8a52' : '#a8342a', x - 22, y - 3, w + 44, 1);
+    // zombie at the left end, van at the right: the bar between them is the gap
+    rect(g, '#7fae62', x - 17, y, 5, 5);
+    rect(g, '#5a4a6a', x - 17, y + 5, 5, 4);
+    rect(g, '#ff4a3a', x - 14, y + 2, 1, 1);
+    rect(g, '#b8843f', x + w + 6, y + 2, 11, 6);
+    rect(g, '#dcab66', x + w + 6, y + 2, 11, 2);
+    rect(g, '#15131d', x + w + 7, y + 8, 2, 1);
+    rect(g, '#15131d', x + w + 14, y + 8, 2, 1);
+    rect(g, '#34303f', x, y + 2, w, 5);
+    const fill = Math.round(Math.max(0, Math.min(1, C.gap)) * w);
+    const low = C.gap < 0.25;
+    rect(g, low ? (Math.floor(s.time * 8) % 2 ? '#ff4a3a' : '#ffb0a0') : C.fast ? '#8ff0a0' : '#f2c43a', x, y + 2, fill, 5);
+    rect(g, 'rgba(255,255,255,0.35)', x, y + 2, fill, 1);
+    rect(g, DARK, x + Math.round(Z.startGap * w), y + 1, 1, 7);
+    drawText(g, 'GAP', x + w / 2, y - 1 + 11, LABEL, { font: 'small', align: 'center' });
+    if (C.t < Z.warnSeconds && Math.floor(C.t * 6) % 2 === 0) {
+      const color = Math.floor(C.t * 3) % 2 === 0 ? '#9cff7a' : '#ffffff';
+      rect(g, 'rgba(21,19,29,0.78)', 0, 44, VW, 26);
+      rect(g, color, 0, 44, VW, 1);
+      rect(g, color, 0, 69, VW, 1);
+      drawText(g, 'ZOMBIE! FLOOR IT!', VW / 2, 50, color, { scale: 2, align: 'center', outline: '#1a2a10' });
+    }
   }
 
   // The window round's reminder: big, flashing, across the top of the street.

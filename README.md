@@ -68,8 +68,9 @@ The tutorial is highlighted by default until a route has been finished once.
 - Each territory is one level, so every level is somewhere new.
 
 A full run goes: level 1, Window Break, level 2, Bomb Squad, level 3, Wrecking
-Ball, level 4, Porch Pirate Payback. Each bonus round is played only if you earn
-it on the level before, and the four rounds take turns in that order.
+Ball, level 4, Porch Pirate Payback, level 5, Window Break again. Each bonus
+round is played only if you earn it on the level before, and the four rounds
+take turns in that order.
 
 | Level | Territory | What is new |
 | --- | --- | --- |
@@ -77,9 +78,59 @@ it on the level before, and the four rounds take turns in that order.
 | 2 | Beach Town | Sand drifts across a lane slow the van to a crawl. Surfers carry their boards across the road. A seagull on the mailbox carries off a package left on that house's lawn or walkway: the porch is safe, and walking up on foot scares the gull away. |
 | 3 | Christmas Village | Sheets of ice make the van slide: it answers the wheel slowly, keeps drifting after you let go, and barely brakes. Carolers stand singing in your lane. Some houses have snowbanks either side of the front walk: a package that lands in one is lost, so aim for the porch or the shovelled walk. Porches are dressed in garland and presents and no longer flash, so they are harder to read. |
 | 4 | Farm Country | Farmhouses stand far back at the end of long gravel drives: a package only reaches the porch with about 85 to 100 percent of the meter from the right-hand edge of the right lane, and not at all from the left lane. A slow tractor pulls out and crawls up your lane, so you crawl behind it or pass in the oncoming lane. Loose chickens dart about the road and pigs amble across it; hitting one is a crash. Barns and silos stand between some of the houses. |
+| 5 | Haunted Hollow | Halloween night, and the hardest level. See below. |
 
-More territories are planned; for now the run ends after level 4 and its bonus
+More territories are planned; for now the run ends after level 5 and its bonus
 round.
+
+### Level 5: Haunted Hollow
+
+An autumn street at night, lit by street lamps, porch lights, the van's
+headlights and jack-o'-lanterns, with fog drifting over it. Delivery houses
+still carry their arrows, and the porch light of a house that is waiting for a
+package burns brighter. (The view looks down on the street, so there is no sky:
+the full moon is the one reflected in the graveyard pond across the road.)
+
+- **Haunted houses.** Five of the 15 deliveries are to real haunted houses:
+  crooked, with a tower, boarded upper windows and glowing lower ones. They
+  stand further back than their neighbours, the porch is small, and an iron
+  fence runs across the front yard. A hard, flat throw hits the fence and is a
+  miss. It takes a lob of roughly a quarter to a third of the meter from the
+  right-hand side of the right lane. Only what lands inside the fence scores.
+  On foot, the way in is the gate at the front walk.
+- **The crowd.** Trick-or-treaters go from door to door in small groups, along
+  the sidewalk, across lawns and sometimes across the road. Ghosts drift back
+  and forth across the road, through anything. Mummies shuffle across it.
+  Skeletons dash about on it.
+  - Driving into any of them stalls the van. A kid always jumps clear and
+    shakes a fist (50 points); a monster is knocked over and gets up again (25).
+  - A thrown package that hits one drops on the spot and scores by where it
+    comes to rest. A skeleton falls apart and pulls itself together; a kid
+    yelps and drops candy.
+  - On foot, a monster that touches the driver stuns him, as a dog does. Kids
+    do not stun him, but he cannot walk through them.
+- **Zombie chases.** Three times a run a zombie climbs out of a yard behind the
+  van, with a groan and a flashing warning. A gap meter appears under the top
+  bar: at 85% of top speed or more the gap opens, any slower and it closes.
+  About 5 seconds at speed shakes the zombie off. If the gap closes, the zombie
+  catches the van: 100 points lost and the van held for 3 seconds. A chase can
+  run through an ordinary delivery, which then has to be thrown at speed. It
+  never overlaps a fragile one (the chases are planned round them when the level
+  starts), and the van cannot be parked while one is on.
+- **Par** is 1:02, the tightest in the game: cruising does not make it.
+
+Everything about this level is tuned under `haunted`, `night` and `par` in
+`src/config.js`:
+
+| To change | Value |
+| --- | --- |
+| Crowd density | `haunted.crowd` (1 = every walker in the route file, 0.5 = half of them, 0 = none) and `haunted.kidsPerGroup`. The walkers themselves are the `kids`, `ghost`, `mummy` and `skeleton` entries in `src/routes/haunted-hollow.js`. |
+| Zombie speed | `haunted.zombie.shakeSeconds` (how long at speed to shake it off) and `haunted.zombie.closeSeconds` (how fast it closes on a slow van) |
+| Speed threshold | `haunted.zombie.speedShare` (0.85 of the van's top speed) |
+| Par time | `par.overrideSeconds['haunted-hollow']` (seconds) |
+| How dark the night is | `night.ambient` (a lighter colour is a lighter night), and the light radii beside it |
+| Fog | `night.fog` |
+| The iron fence | `haunted.fenceHeight` (lower lets flatter throws over), `haunted.recess`, and the `crypt` size in `porches` |
 
 ### Daydream Bonus Rounds
 
@@ -219,6 +270,7 @@ fades from one to the next over half a second.
 | Sandbar Shuffle | level 2, Beach Town | surf: twangy guitar with echo, tom-heavy beat |
 | Snowfall Lane | level 3, Christmas Village | lilting 12/8, sleigh bells, bell lead |
 | Barnyard Breakdown | level 4, Farm Country | hoedown: fiddle, banjo, boom-chick bass |
+| Witching Hour | level 5, Haunted Hollow | a D minor waltz: wavering theremin over pipe organ, bones for percussion |
 | Daydream | every bonus round | whistle and bell arpeggios with echo, bouncy |
 
 **Jingles.** Level start, level complete, level not cleared, and a harp swirl
@@ -226,8 +278,10 @@ that leads into the bonus song. The music drops down under each one.
 
 **Music that reacts.** A streak of 3 or more fades in an extra melodic layer,
 which fades out when the streak breaks. The last three packages of a route play
-8% faster. While the driver is on foot only bass and drums play. Pausing keeps
-the song going, muffled and quieter.
+8% faster. While the driver is on foot only bass and drums play. During a
+zombie chase the song plays 22% faster and its pounding kettle-drum part comes
+in; both go back to normal when the chase ends. Pausing keeps the song going,
+muffled and quieter.
 
 **Interface sounds.** Moving between options, confirming, going back, pausing,
 resuming and the volume sliders each have their own sound.
@@ -268,7 +322,8 @@ All in the `music` section of `src/config.js`:
 - Jingles: `music.jingles.<jingle>.tempo` and `.volume`.
 - Also there: the crossfade time, how far the music ducks under a jingle, the
   pause filter and level, the streak length that brings in the layer and its
-  fade time, and the final-stretch tempo.
+  fade time, the final-stretch tempo, and how much faster a zombie chase plays
+  (`music.chase`).
 
 ## Rules in brief
 
@@ -308,8 +363,8 @@ with these:
   Lower keeps overthrows on the porch.
 - `throw.inheritForward`: how much of the van's speed the package keeps, which
   sets how far ahead of the porch you have to release.
-- `porches`: the width and depth of each of the six porch types (`veranda`,
-  `deep`, `wide`, `standard`, `narrow`, `stoop`). Bigger is easier. Which house
+- `porches`: the width and depth of each porch type (`veranda`, `deep`,
+  `wide`, `standard`, `narrow`, `crypt`, `stoop`). Bigger is easier. Which house
   gets which type is set in the route files with `porch: { type: '...' }`.
 
 Level progression is under `levels` in the same file. `perTerritory` is how
@@ -317,7 +372,8 @@ many levels each territory lasts (now 1). If you raise it, each extra level is
 a harder version of that territory's street, generated as set out in `harder`
 (the share of porches that shrink, the obstacle multiplier, extra dogs,
 seagulls and snowbanks). Farm country's hazards are under `farm`, the beach hazards under `beach` and the
-Christmas village's under `christmas`. Bonus rounds are under `bonus`: the
+Christmas village's under `christmas`. Haunted Hollow's are under `haunted` and
+`night` (see Level 5 above). Bonus rounds are under `bonus`: the
 score needed to unlock one, the points per window, the porch and caught
 penalties, and how fast the residents run. The grenade bonus round is under
 `demolition`: the throw's speed and tilt range, the points and damage for each
@@ -339,14 +395,15 @@ raised, the harder levels after it are generated by `src/game/levels.js`.) Par i
 out from the route length; set `par.overrideSeconds[routeId]` in the config to
 fix it by hand.
 
-A `theme` field restyles the street (`'beach'`, `'snow'` and `'farm'` so far). A new look needs a
+A `theme` field restyles the street (`'beach'`, `'snow'`, `'farm'` and `'haunted'` so far). A new look needs a
 theme added in `src/game/world.js` (what grows where) and
 `src/render/ground.js` (the ground colours).
 
 A territory can also stand its houses further back from the road (`setback`),
 move the camera to keep them in view (`anchorX`), add seconds to par
 (`parExtra`), and put scenery buildings on lots of their own between houses
-(`building`). `farm-country.js` documents all four.
+(`building`). `farm-country.js` documents all four. `haunted-hollow.js` documents
+haunted houses with iron fences, the walkers and the zombie chases.
 
 The tutorial level is also just a route, `src/routes/rookie-row.js`, with three
 extra fields: `features` (what starts switched off), `lessons` (the cards:
@@ -364,7 +421,8 @@ src/config.js         all tuning values
 src/main.js           main loop and screen flow
 src/input.js          keyboard
 src/routes/           route data: one file per territory (maple-heights, beach-town,
-                      christmas-village, farm-country), rookie-row (the tutorial), and
+                      christmas-village, farm-country, haunted-hollow), rookie-row
+                      (the tutorial), and
                       daydream-window-break, daydream-bomb-squad,
                       daydream-wrecking-ball and daydream-porch-pirates (the
                       bonus rounds)
@@ -373,9 +431,12 @@ src/game/             simulation: world, van, packages, deliveries, foot, traffi
                       cards), gulls (seagulls), patches (sand drifts and ice),
                       snow (snowbanks), bonus (bonus rounds and angry residents),
                       demolition (the grenade bonus round), wrecking (the wrecking
-                      ball bonus round), pirates (the thief bonus round)
+                      ball bonus round), pirates (the thief bonus round), walkers
+                      (Haunted Hollow's trick-or-treaters and monsters), zombies
+                      (its zombie chases)
 src/render/           drawing: ground, scene, HUD, screens, pixel font, dream (the
-                      bonus rounds' haze)
+                      bonus rounds' haze), night (Haunted Hollow's darkness, lights
+                      and fog)
 src/render/sprites/   one draw function per sprite (house, van, package, ...)
 src/audio/            audio.js (sound effects, volumes, wiring), sequencer.js,
                       instruments.js, notation.js

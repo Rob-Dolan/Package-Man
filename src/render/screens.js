@@ -185,9 +185,9 @@ export function drawSoundTest(g, t, test, audio) {
   rect(g, EDGE, 0, 22, VW, 1);
 
   const playing = audio.playing;
-  const columns = [{ x: 8, w: 180 }, { x: 196, w: 180 }];
-  const y = [26, 26];
-  let group = [null, null];
+  const columns = [{ x: 5, w: 122 }, { x: 133, w: 120 }, { x: 259, w: 120 }];
+  const y = [26, 26, 26];
+  let group = [null, null, null];
   test.items.forEach((item, index) => {
     const c = item.column, col = columns[c], picked = index === test.at;
     if (item.group !== group[c]) {               // a heading above each group
@@ -206,9 +206,8 @@ export function drawSoundTest(g, t, test, audio) {
       if (blink(t, 3)) drawText(g, '>', col.x + 3, y[c], GOLD);
     }
     drawText(g, item.label, col.x + 11, y[c], live ? '#8ff0a0' : picked ? '#fff6c0' : TEXT);
-    if (tall) drawText(g, item.note, col.x + 11, y[c] + 8, DIM, { font: 'small' });
+    if (tall) drawText(g, live ? 'NOW PLAYING' : item.note, col.x + 11, y[c] + 8, live ? '#8ff0a0' : DIM, { font: 'small' });
     else if (item.note) drawText(g, item.note, col.x + col.w - 3, y[c] + 2, DIM, { align: 'right', font: 'small' });
-    if (live) drawText(g, 'PLAYING', col.x + col.w - 3, y[c] + 2, '#8ff0a0', { align: 'right', font: 'small' });
     if (item.kind === 'switch') {
       const on = item.on(audio);
       rect(g, on ? '#2fa39a' : '#34303f', col.x + col.w - 25, y[c] - 1, 22, 9);
@@ -383,6 +382,7 @@ export function drawScorecard(g, s, t, info) {
   };
   const pens = [];
   if (sc.collisions) pens.push(`${sc.collisions} CRASH`);
+  if (sc.zombies) pens.push(`${sc.zombies} ZOMBIE`);
   if (sc.windows) pens.push(`${sc.windows} WINDOW`);
   if (sc.breaks) pens.push(`${sc.breaks} BROKEN`);
   const bonusCard = info.mode === 'bonus' || info.mode === 'bonusFinal';

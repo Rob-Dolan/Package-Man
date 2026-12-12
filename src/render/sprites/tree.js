@@ -4,6 +4,7 @@
 import { disc, ellipse, rect, poly, px, line, shade, makeCanvas, cached } from '../pixel.js';
 import { rng } from '../../util.js';
 import { drawHayBale, drawCow } from './farm.js';
+import { drawLeafPile, drawPumpkin, drawTombstone, drawScarecrow, drawCauldron, drawSpider, drawInflatableGhost } from './halloween.js';
 
 const GREENS = [
   { dark: '#2f6b34', mid: '#3f8a3c', light: '#58a848', hi: '#8ccc64' },
@@ -11,10 +12,16 @@ const GREENS = [
   { dark: '#3d6e2c', mid: '#55902f', light: '#74ae3c', hi: '#a8d25c' },
   { dark: '#35703a', mid: '#4a9440', light: '#66b24c', hi: '#9cd66a' },
 ];
+// Autumn colours, for the same tree in Haunted Hollow.
+const AUTUMN = [
+  { dark: '#8a3a1e', mid: '#b8562a', light: '#e08434', hi: '#f6b24a' },
+  { dark: '#7a4a1e', mid: '#a8782a', light: '#d8a83a', hi: '#f2d05a' },
+  { dark: '#6a2a22', mid: '#9a3a26', light: '#c8562e', hi: '#e8843e' },
+  { dark: '#8a4a22', mid: '#c0702c', light: '#e89a3a', hi: '#f8c860' },
+];
 const SHADOW = 'rgba(14,22,34,0.3)';
 
-export function drawOak(g, x, y, variant) {
-  const pal = GREENS[variant % 4];
+export function drawOak(g, x, y, variant, pal = GREENS[variant % 4]) {
   const r = 12 + (variant & 1) * 2;
   const rand = rng(77 + variant * 13);
   ellipse(g, SHADOW, x + 7, y, r, 5);
@@ -201,10 +208,45 @@ export function drawSnowman(g, x, y, variant) {
   line(g, '#5a4636', x + 5, y - 8, x + 9, y - 11);
 }
 
+// An oak in its autumn leaves, a few of them on the way down.
+export function drawAutumn(g, x, y, variant) {
+  const pal = AUTUMN[variant % 4];
+  drawOak(g, x, y, variant, pal);
+  for (const [dx, dy] of [[-14, -6], [11, -10], [-9, -2], [15, -3], [4, -1]]) px(g, (dx + variant) & 1 ? pal.light : pal.hi, x + dx, y + dy);
+}
+
+// A dead tree: bare, gnarled, and on some of them an owl.
+export function drawDead(g, x, y, variant) {
+  const bark = '#3a2e2a', barkHi = '#5a4a40';
+  ellipse(g, SHADOW, x + 5, y, 7, 2);
+  rect(g, bark, x - 2, y - 3, 5, 3);
+  rect(g, bark, x - 1, y - 17, 3, 17);
+  rect(g, barkHi, x - 1, y - 17, 1, 15);
+  const branches = [[-10, -26], [-5, -32], [2, -34], [8, -29], [11, -22], [-12, -20]];
+  branches.forEach(([dx, dy], k) => {
+    const sy = y - 13 - (k % 3) * 2;
+    line(g, bark, x, sy, x + dx, y + dy);
+    line(g, bark, x + dx, y + dy, x + dx + (dx < 0 ? -3 : 3), y + dy - 4 + ((k + variant) & 1));
+    line(g, bark, x + dx, y + dy, x + dx + (dx < 0 ? 2 : -2), y + dy - 4);
+  });
+  px(g, '#1a1410', x, y - 9);                                // a knot hole
+  if (variant & 1) { px(g, '#d8742a', x - 9, y - 27); px(g, '#c8562e', x + 9, y - 24); }      // the last leaves
+  if (variant === 2) {                                       // an owl on a branch
+    rect(g, '#6a5a48', x + 6, y - 27, 4, 5);
+    rect(g, '#8a7860', x + 7, y - 25, 2, 3);
+    px(g, '#ffe36a', x + 6, y - 26);
+    px(g, '#ffe36a', x + 9, y - 26);
+    px(g, '#6a5a48', x + 6, y - 28);
+    px(g, '#6a5a48', x + 9, y - 28);
+  }
+}
+
 const DRAW = {
   oak: drawOak, pine: drawPine, birch: drawBirch, bush: drawBush, palm: drawPalm, grass: drawGrass,
   snowpine: drawSnowPine, bare: drawBare, snowman: drawSnowman,
   haybale: drawHayBale, cow: drawCow,
+  autumn: drawAutumn, dead: drawDead, leafpile: drawLeafPile, pumpkin: drawPumpkin, tombstone: drawTombstone,
+  scarecrow: drawScarecrow, cauldron: drawCauldron, spider: drawSpider, ghost: drawInflatableGhost,
 };
 const AX = 26, AY = 56;
 

@@ -33,6 +33,10 @@ export const DRUM_PATTERNS = {
   hoedownFill: { k: 'x.......x.......', b: '....x.......x...', w: 'x...x...x...x...', v: '..x...x...x...x.', s: '............o.xx' },
   stomp:       { k: 'x.......x.......', c: '....x.......x...', m: 'x.o.x.o.x.o.x.o.' },
   stompFill:   { k: 'x.......x.x.....', c: '....x.......x.x.', m: 'x.o.x.o.x.o.x.o.' },
+  // --- Haunted Hollow (12 steps: a waltz, three beats of four) ---
+  bones:     { k: 'x...........', w: '....x...o...', v: '......o...o.', a: 'o...o...o...' },
+  bonesB:    { k: 'x.....o.....', b: '....x...x...', w: '..o...o...o.' },
+  bonesFill: { k: 'x...........', w: '....x.x.....', v: '........x.xx', l: '..........o.' },
   // --- bonus rounds ---
   bounce:  { k: 'x.....x.x.......', r: '....x.......x...', a: 'o.ooo.ooo.ooo.oo' },
   bounceB: { k: 'x.......x.....x.', r: '....x.......x...', a: 'o.ooo.ooo.ooo.oo', o: '..............o.' },

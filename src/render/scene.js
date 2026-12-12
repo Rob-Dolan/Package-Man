@@ -2,8 +2,8 @@
 // to near so nearer things overlap farther ones, then markers and effects.
 
 import { CONFIG } from '../config.js';
-import { clamp } from '../util.js';
-import { LAYOUT as L, screenX, screenY, groundHeight } from '../game/world.js';
+import { clamp, mod } from '../util.js';
+import { LAYOUT as L, screenX, screenY, groundHeight, moonSpot, MOON_CELL } from '../game/world.js';
 import { currentDelivery } from '../game/deliveries.js';
 import { drawGround } from './ground.js';
 import { makeCanvas, rect, line, disc } from './pixel.js';
@@ -30,6 +30,8 @@ import { drawCar, drawTrashCan } from './sprites/car.js';
 import { drawDriver } from './sprites/driver.js';
 import { drawDog } from './sprites/dog.js';
 import { drawTargetMarker, drawUpcomingMarker, drawResultMarker } from './sprites/marker.js';
+import { drawFenceBar, drawGatePillar, drawKid, drawMonster, drawZombie, drawBat, KID_GLOW } from './sprites/halloween.js';
+import { drawNight } from './night.js';
 
 const { width: VW, height: VH } = CONFIG.view;
 const items = [];
@@ -42,15 +44,146 @@ function houseSprite(h) {
   if (!h.sprite) {
     const m = houseMetrics(h);
     const { canvas, g } = makeCanvas(m.w, m.h);
-    drawHouse(g, m.ox, m.oy, h);
-    h.sprite = { canvas, ox: m.ox, oy: m.oy };
+    const lights = [];                               // where its lamps and lit windows are, for the night level
+    drawHouse(g, m.ox, m.oy, h, lights);
+    h.sprite = { canvas, ox: m.ox, oy: m.oy, lights };
   }
   return h.sprite;
 }
 
 function drawHouseItem(g, s, h) {
   const sp = houseSprite(h);
-  g.drawImage(sp.canvas, screenX(cam, L.frontU, h.bv0) - sp.ox, screenY(cam, h.bv0) - sp.oy);
+  g.drawImage(sp.canvas, screenX(cam, h.front, h.bv0) - sp.ox, screenY(cam, h.bv0) - sp.oy);
+}
+
+// --- Haunted Hollow -------------------------------------------------------------
+// The iron fence is drawn one upright at a time, so that whatever stands in
+// front of it or behind it is sorted against it properly.
+function fencePieces(h) {
+  if (!h.fencePieces) {
+    const f = h.fence, out = [];
+    for (let v = f.v0; v <= f.v1; v += 4) {
+      if (v >= f.gate.v0 && v <= f.gate.v1) continue;
+      out.push({ house: h, kind: 'bar', v, post: mod(v - f.v0, 40) === 0 });
+    }
+    for (const v of [f.v0, f.v1]) {                  // the two ends, running back to the house
+      for (let u = f.u + 4; u < h.front + 14; u += 4) out.push({ house: h, kind: 'side', v, u });
+    }
+    out.push({ house: h, kind: 'pillar', v: f.gate.v0 }, { house: h, kind: 'pillar', v: f.gate.v1 });
+    for (let v = f.gate.v0 + 4; v < f.gate.v1; v += 4) out.push({ house: h, kind: 'gate', v });
+    h.fencePieces = out;
+  }
+  return h.fencePieces;
+}
+
+// The gate swings open for the driver on foot.
+const gateOpen = (s, h) => !!s.driver && s.driver.v > h.v0 && s.driver.v < h.v1 && Math.abs(s.driver.u - h.fence.u) < 34;
+
+function drawFenceItem(g, s, piece) {
+  const f = piece.house.fence;
+  if (piece.kind === 'pillar') { drawGatePillar(g, screenX(cam, f.u, piece.v), screenY(cam, piece.v), f.height + 2); return; }
+  if (piece.kind === 'gate') {
+    if (gateOpen(s, piece.house)) {                  // its two leaves, swung back into the yard
+      const near = piece.v < (f.gate.v0 + f.gate.v1) / 2;
+      const hinge = near ? f.gate.v0 : f.gate.v1, k = Math.abs(piece.v - hinge) / 4;
+      drawFenceBar(g, screenX(cam, f.u + 2 + k * 3, hinge), screenY(cam, hinge), f.height - 4, false);
+    } else {
+      const mid = Math.abs(piece.v - (f.gate.v0 + f.gate.v1) / 2);
+      drawFenceBar(g, screenX(cam, f.u, piece.v), screenY(cam, piece.v), f.height - 2 - Math.round(mid / 4), false);
+    }
+    return;
+  }
+  drawFenceBar(g, screenX(cam, piece.u ?? f.u, piece.v), screenY(cam, piece.v), f.height, piece.post, piece.kind === 'side');
+}
+
+function drawWalkerItem(g, s, w) {
+  const x = screenX(cam, w.u, w.v), y = screenY(cam, w.v);
+  if (x < -20 || x > VW + 20 || y < -10 || y > VH + 30) return;
+  if (w.kind === 'kid') drawKid(g, x, y, w, s.time);
+  else drawMonster(g, x, y, w, s.time);
+}
+
+function drawZombieItem(g, s, z) {
+  drawZombie(g, screenX(cam, z.u, z.v), screenY(cam, z.v), z, s.time);
+}
+
+// Bats wheeling above each haunted house's tower.
+function drawBats(g, s, vBot, vTop) {
+  const t = s.time, n = CONFIG.night.bats;
+  for (const h of s.world.houses) {
+    if (!h.haunted || h.bv1 < vBot || h.bv0 > vTop) continue;
+    const cx = screenX(cam, h.front + 10, h.bv1 - 12), cy = screenY(cam, h.bv1 - 12, h.wallH + h.roof.rise + 44);
+    for (let i = 0; i < n; i++) {
+      const a = t * (1.1 + i * 0.27) + i * 2.1 + h.index;
+      drawBat(g, Math.round(cx + Math.cos(a) * (15 + i * 6)), Math.round(cy + Math.sin(a) * 6 + Math.sin(t * 3 + i) * 2), Math.floor(t * 9 + i * 1.3) & 1);
+    }
+  }
+}
+
+// Everything that gives off light, as screen positions for render/night.js.
+const lights = [];
+const flicker = (t, seed) => Math.round(Math.sin(t * 9 + seed) * 0.8 + Math.sin(t * 23 + seed * 1.7) * 0.6);
+function gatherLights(s, vBot, vTop) {
+  const N = CONFIG.night, t = s.time, world = s.world;
+  lights.length = 0;
+  const at = (u, v, h, r, color, more) => lights.push({ x: screenX(cam, u, v), y: screenY(cam, v, h), r, color, ...more });
+
+  for (let cell = Math.floor(vBot / MOON_CELL); cell <= Math.floor(vTop / MOON_CELL); cell++) {      // the moon on the pond
+    const m = moonSpot(cell);
+    if (m) at(m.u, m.v - 12, 0, 30, '#d4dcff', { squash: 0.6 });
+  }
+
+  const next = currentDelivery(s);
+  for (const h of world.houses) {
+    if (h.bv1 < vBot || h.bv0 > vTop) continue;
+    const sp = houseSprite(h), x0 = screenX(cam, h.front, h.bv0) - sp.ox, y0 = screenY(cam, h.bv0) - sp.oy;
+    const d = h.deliveryIndex >= 0 ? s.deliveries[h.deliveryIndex] : null, pending = !!d && d.status === 'pending';
+    for (const l of sp.lights) {
+      if (l.kind === 'pumpkin') lights.push({ x: x0 + l.x, y: y0 + l.y, r: N.pumpkinRadius + flicker(t, l.x + h.index), color: l.color, glow: true });
+      else if (l.kind === 'window') lights.push({ x: x0 + l.x, y: y0 + l.y, r: N.windowRadius, color: l.color, glow: true });
+      else {
+        // The porch light. A house still waiting for its package burns brighter, the next one brightest.
+        lights.push({ x: x0 + l.x, y: y0 + l.y, r: d && d === next ? N.deliveryRadius : pending ? N.porchRadius + 5 : N.porchRadius, color: pending ? '#fff2cc' : l.color, squash: 0.8 });
+      }
+    }
+    if (h.fence) for (const v of [h.fence.gate.v0, h.fence.gate.v1]) at(h.fence.u, v, h.fence.height + 8, 10, '#ffd98a', { glow: true });
+  }
+
+  const decor = world.decor;
+  for (let i = lowerBound(decor, vBot); i < decor.length && decor[i].v <= vTop; i++) {
+    const d = decor[i];
+    if (d.wrecked) continue;
+    if (d.kind === 'lamp') {
+      const x = screenX(cam, d.u, d.v) + (d.u < 0 ? 9 : -9), y = screenY(cam, d.v);
+      lights.push({ x, y: y - 3, r: N.lampRadius, color: '#ffe6ac', squash: 0.6 });
+      lights.push({ x, y: y - 35, r: 9, color: '#fff2c8', glow: true });
+    } else if (d.kind === 'tree') {
+      if (d.type === 'pumpkin') at(d.u, d.v, 4, N.pumpkinRadius + flicker(t, i), '#ff9a3a', { glow: true });
+      else if (d.type === 'cauldron') at(d.u, d.v, 10, 13 + flicker(t, i), '#7aff6a', { glow: true });
+      else if (d.type === 'ghost') at(d.u, d.v, 9, 13, '#cfe0ff');
+    }
+  }
+
+  // The van: headlights up the street, and enough light round it to see it by.
+  const van = s.van, VL = CONFIG.van.length;
+  at(van.u, van.v + VL / 2 - 4, 5, 0, '', { beam: 1 });
+  at(van.u, van.v, 6, N.vanGlow, '#fff4d8', { squash: 0.75 });
+  at(van.u, van.v - VL / 2, 5, 8, '#ff5a4a');
+  for (const o of s.traffic.obstacles) {
+    if (o.v < vBot || o.v > vTop + 300 || o.kind !== 'car') continue;
+    if (o.oncoming) at(o.u, o.v - o.len / 2 + 4, 5, 0, '', { beam: -1 });
+    at(o.u, o.v, 5, 17, o.oncoming ? '#fff4d8' : '#b8c4ee', { squash: 0.75 });
+  }
+  for (const p of s.packages) at(p.u, p.v, p.h + 2, p.state === 'flying' ? N.packageRadius : 7, '#ffeccc');
+  if (s.driver) at(s.driver.u, s.driver.v, 6, 22, '#fff4d8', { squash: 0.8 });       // his torch
+  for (const dog of s.dogs) at(dog.u, dog.v, 3, 8, '#c8d0f0');
+  for (const w of s.walkers.all) {
+    if (w.v < vBot || w.v > vTop) continue;
+    if (w.kind === 'kid') at(w.u, w.v, 6, N.walkerRadius, KID_GLOW[w.look % KID_GLOW.length]);
+    else if (w.kind === 'ghost') at(w.u, w.v, 10, 14, '#c4e2ff', { glow: true });
+    else at(w.u, w.v, 9, 9, '#d4d8ee');
+  }
+  if (s.chase && s.chase.z) at(s.chase.z.u, s.chase.z.v, 9, 13, '#9cff7a', { glow: true });
 }
 
 // A snowbank beside a front walk: a heap standing up off the ground.
@@ -293,8 +426,8 @@ function drawGullItem(g, s, gull) {
 function drawPorchOutline(g, h, color) {
   const p = h.porch;
   const y0 = screenY(cam, p.v0, p.height), y1 = screenY(cam, p.v1, p.height);
-  const a = screenX(cam, p.u0, p.v0), b = screenX(cam, L.frontU, p.v0) - 1;
-  const c = screenX(cam, L.frontU, p.v1) - 1, d = screenX(cam, p.u0, p.v1);
+  const a = screenX(cam, p.u0, p.v0), b = screenX(cam, h.front, p.v0) - 1;
+  const c = screenX(cam, h.front, p.v1) - 1, d = screenX(cam, p.u0, p.v1);
   line(g, color, a, y0, b, y0);
   line(g, color, a, y0, d, y1);
   line(g, color, d, y1, c, y1);
@@ -392,7 +525,8 @@ export function drawScene(g, s) {
 
   for (const h of world.houses) {
     if (h.bv1 < vBot || h.bv0 > vTop) continue;
-    items.push({ key: depth(L.frontU, h.bv1), draw: drawHouseItem, ref: h });
+    items.push({ key: depth(h.front, h.bv1), draw: drawHouseItem, ref: h });
+    if (h.fence) for (const piece of fencePieces(h)) items.push({ key: depth(piece.u ?? h.fence.u, piece.v), draw: drawFenceItem, ref: piece });
     if (h.snowbank) {
       for (const bank of h.banks || (h.banks = bankShapes(h))) {
         items.push({ key: depth(bank.u, bank.v - bank.rv), draw: drawBankItem, ref: bank });
@@ -420,6 +554,10 @@ export function drawScene(g, s) {
     for (const t of s.bonus.thieves) items.push({ key: depth(t.u, t.v) - 1, draw: drawThiefItem, ref: t });
     for (const b of s.bonus.bystanders) items.push({ key: depth(b.u, b.v) - 1, draw: drawBystanderItem, ref: b });
   }
+  for (const w of s.walkers.all) {
+    if (w.v > vBot && w.v < vTop) items.push({ key: depth(w.u, w.v) - 1, draw: drawWalkerItem, ref: w });
+  }
+  if (s.chase && s.chase.z) items.push({ key: depth(s.chase.z.u, s.chase.z.v) - 1, draw: drawZombieItem, ref: s.chase.z });
   if (s.driver) items.push({ key: depth(s.driver.u, s.driver.v) - 1, draw: drawDriverItem, ref: s.driver });
 
   items.sort((a, b) => b.key - a.key);
@@ -440,6 +578,11 @@ export function drawScene(g, s) {
     }
   }
   if (world.theme === 'snow') drawSnowfall(g, s.time);
+  if (world.theme === 'haunted') {                 // night falls over everything drawn so far
+    gatherLights(s, vBot, vTop);
+    drawNight(g, lights, cam, s.time);
+    drawBats(g, s, vBot, vTop);
+  }
   drawMarkers(g, s);
   drawParticles(g, s);
   drawPopups(g, s);

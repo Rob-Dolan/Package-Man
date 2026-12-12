@@ -22,9 +22,11 @@ import { createBonus, updateBonusThrowing, bonusWindowBroken, bonusRest, updateR
 import { updateGrenadeThrowing, updateGrenades, finishDemolition } from './demolition.js';
 import { updateWrecking, swinging, finishWrecking } from './wrecking.js';
 import { updatePirates, piratesRest, finishPirates } from './pirates.js';
+import { createWalkers, updateWalkers } from './walkers.js';
+import { planChases, createChase, updateChase, chasing } from './zombies.js';
 import {
   updateParticles, landingPuff, wallChips, glassShatter, fragileShatter, successSparkle, exhaustPuff,
-  stallSmoke, confetti,
+  stallSmoke, confetti, burst,
 } from './particles.js';
 
 export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
@@ -49,6 +51,8 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
     traffic: createTraffic(world),
     gulls: createGulls(world),
     bonus: createBonus(route),    // set on a bonus level, otherwise null
+    walkers: { all: [], groups: [] },   // the crowd on the street (Haunted Hollow)
+    chase: null,                  // zombie chases (Haunted Hollow)
     packages: [], particles: [], popups: [], events: [],
     charge: { active: false, t: 0, delivery: null },
     throwCooldown: 0,
@@ -60,6 +64,17 @@ export function createSession(route, seed = (Math.random() * 0x7fffffff) | 0) {
     notice: null,            // short message shown by the HUD
     puffTimer: 0,
   };
+  if (route.zombies) {
+    // Zombie chases must keep clear of the fragile deliveries. If this deal of
+    // the packages leaves no room for them, deal again.
+    let plan = planChases(world, s.deliveries, rand);
+    for (let tries = 0; !plan && tries < 400; tries++) {
+      s.deliveries = createDeliveries(world, rand);
+      plan = planChases(world, s.deliveries, rand);
+    }
+    s.chase = createChase(plan || []);
+  }
+  s.walkers = createWalkers(world, rand);
   s.fx = makeFx(s);
   setCamera(s.cam, s.van.v);
   s.par = parSeconds(world, s.deliveries.filter((d) => d.fragile).length);
@@ -84,7 +99,7 @@ function makeFx(s) {
       } else if (kind === 'window' && s.bonus) {           // other bonus rounds: it breaks, and that is all
         info.window.broken = true;
         info.house.sprite = null;
-        glassShatter(s, L.frontU - 2, p.v, p.h + 3);
+        glassShatter(s, info.house.front - 2, p.v, p.h + 3);
         s.events.push({ type: 'window' });
       } else if (kind === 'window') {
         info.window.broken = true;
@@ -92,12 +107,16 @@ function makeFx(s) {
         s.score.penalties += S.windowBreak;
         s.score.windows++;
         popup(s, `${S.windowBreak} WINDOW`, '#ff8a7a', { u: p.u, v: p.v, h: p.h + 8 });
-        glassShatter(s, L.frontU - 2, p.v, p.h + 3);
+        glassShatter(s, info.house.front - 2, p.v, p.h + 3);
         s.events.push({ type: 'window' });
         s.shake = Math.max(s.shake, 0.18);
       } else if (kind === 'wall') {
         wallChips(s, p.u, p.v, p.h + 2);
         s.events.push({ type: 'thud', power: 0.5 });
+      } else if (kind === 'fence') {                       // a haunted house's iron fence: too low, too hard
+        burst(s, 7, { u: p.u, v: p.v, h: p.h + 2, vu: -34, life: 0.35, gravity: 300, floor: 0 }, { speed: 40, up: 60, colors: ['#ffe36a', '#ffffff', '#8a8aa0'] });
+        popup(s, 'FENCE!', '#c4c8e0', { u: p.u, v: p.v, h: p.h + 10 });
+        s.events.push({ type: 'clang' });
       } else {
         if (!p.fragile && buryPackage(s, p)) { p.state = 'rest'; return; }     // gone into a snowbank
         const power = Math.min(1, info.speed / 260);
@@ -167,8 +186,13 @@ const STEER_ONLY = (input) => ({
 function updateDriving(s, input, dt) {
   const van = s.van;
   if (input.pressed('KeyP') && s.features.park) {
-    parkVan(s);
-    return;
+    if (chasing(s)) {                              // no getting out with a zombie on the bumper
+      notice(s, 'NO TIME TO PARK - THE ZOMBIE IS RIGHT BEHIND YOU', '#9cff7a');
+      s.events.push({ type: 'deny' });
+    } else {
+      parkVan(s);
+      return;
+    }
   }
   if (s.world.patches.length) applyPatches(s, dt);
   const grenades = s.bonus && s.bonus.kind === 'grenades', wrecking = s.bonus && s.bonus.kind === 'wrecking';
@@ -230,6 +254,8 @@ export function updateSession(s, input, dt) {
   else if (s.mode === 'finishing') updateFinishing(s, dt);
   updateDogs(s, dt);
   updateTraffic(s, dt);
+  updateWalkers(s, dt);
+  updateChase(s, dt);
   updateGulls(s, dt);
   if (s.bonus && s.bonus.kind === 'windows') { updateResidents(s, dt); updateWindowReminder(s, dt); }
   if (s.bonus && s.bonus.kind === 'grenades') updateGrenades(s, dt);

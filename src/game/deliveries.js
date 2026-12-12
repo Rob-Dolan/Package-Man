@@ -33,7 +33,7 @@ export function createScore() {
     penalties: 0,       // negative: collisions, windows, broken fragile packages
     timeBonus: 0,
     delivered: 0,       // deliveries that scored
-    collisions: 0, windows: 0, breaks: 0,
+    collisions: 0, windows: 0, breaks: 0, zombies: 0,
     bestStreak: 0,
   };
 }

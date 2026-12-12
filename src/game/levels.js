@@ -19,6 +19,7 @@ const HOUSE_HAZARDS = { dog: 'extraDogs', gull: 'extraGulls', snowbank: 'extraSn
 // Obstacles that share a lane are kept apart so they never stack up.
 const LANE_OF = {
   parkedCar: 'curb', trashCan: 'curb', carolers: 'curb', oncoming: 'left', sandDrift: 'patch', ice: 'patch', surfer: 'cross',
+  kids: 'walk', ghost: 'cross', mummy: 'cross', skeleton: 'cross',
 };
 
 export function levelCount(territories) {

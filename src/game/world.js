@@ -53,6 +53,7 @@ const SCENERY = {
   beach: { yard: ['palm', 'palm', 'bush', 'grass'], field: ['palm', 'grass', 'grass', 'bush', 'grass'], far: 'beach' },
   snow: { yard: ['snowpine', 'snowpine', 'bare', 'snowpine'], field: ['snowpine', 'bare', 'snowpine', 'snowman', 'bare'], far: 'park' },
   farm: { yard: ['oak', 'birch', 'oak', 'haybale'], field: ['haybale', 'oak', 'bush', 'haybale', 'cow'], far: 'fields' },
+  haunted: { yard: ['autumn', 'dead', 'autumn', 'dead'], field: ['autumn', 'dead', 'leafpile', 'tombstone', 'pumpkin'], far: 'graveyard' },
 };
 
 // Beach theme: where the sea meets the sand across the road (u gets smaller
@@ -63,6 +64,24 @@ export const shoreU = (v) => -104 + 14 * Math.sin(v / 120) + 5 * Math.sin(v / 41
 export const parkPathCenter = (v) => -84 + 30 * Math.sin(v / 150) + 10 * Math.sin(v / 47);
 export const parkPond = (u, v) => (u < -44 ? vnoise(u / 64 + 31.7, v / 128 + 9.3) : 0);
 export const POND_LEVEL = 0.72;
+
+// Haunted Hollow: the full moon, reflected in the graveyard pond. One spot per
+// stretch of street, where the pond is deepest (null if that stretch has no pond).
+export const MOON_CELL = 460;
+const moonSpots = new Map();
+export function moonSpot(cell) {
+  if (!moonSpots.has(cell)) {
+    let best = null, depth = POND_LEVEL + 0.07;
+    for (let v = cell * MOON_CELL + 60; v <= (cell + 1) * MOON_CELL - 60; v += 20) {
+      for (let u = -70; u >= -210; u -= 14) {
+        const d = parkPond(u, v);
+        if (d > depth) { depth = d; best = { u, v }; }
+      }
+    }
+    moonSpots.set(cell, best);
+  }
+  return moonSpots.get(cell);
+}
 
 // --- world building ---------------------------------------------------------
 export function buildWorld(route) {
@@ -87,6 +106,8 @@ export function buildWorld(route) {
     }
     const def = { ...HOUSE_DEFAULTS, ...raw };
     const v0 = v, v1 = v + def.lot;
+    // A haunted house stands further back from the road than its neighbours.
+    const front = LAYOUT.frontU + (raw.recess ?? (raw.haunted ? CONFIG.haunted.recess : 0));
     const bv0 = even(v0 + (def.lot - def.body) / 2);
     const bv1 = bv0 + def.body;
 
@@ -98,7 +119,7 @@ export function buildWorld(route) {
     const porch = {
       type: porchDef.type,
       v0: pv0, v1: pv0 + size.width,
-      u0: LAYOUT.frontU - size.depth, depth: size.depth,
+      u0: front - size.depth, depth: size.depth,
       rail: porchDef.rail, deck: def.deck, height: 3,
     };
 
@@ -118,8 +139,13 @@ export function buildWorld(route) {
       })
       .filter((w) => !overlaps(w.v0, w.v1, door) && !overlaps(w.v0, w.v1, driveway));
 
+    // An iron fence across the front yard, with a gate at the front walk.
+    const fence = raw.fence === 'iron'
+      ? { u: LAYOUT.lawnU0 + CONFIG.haunted.fenceBack, v0: v0 + 2, v1: v1 - 2, height: CONFIG.haunted.fenceHeight, gate: { v0: walk.v0 - 2, v1: walk.v1 + 2 } }
+      : null;
+
     houses.push({
-      index, def, v0, v1, bv0, bv1,
+      index, def, v0, v1, bv0, bv1, front, fence,
       bodyLen: def.body,
       depth: LAYOUT.houseDepth,
       wallH: def.stories === 2 ? 46 : 30,
@@ -131,6 +157,7 @@ export function buildWorld(route) {
       snowbank: !!raw.snowbank,
       dogSide: raw.dog === 'left' || raw.dog === 'right' ? raw.dog : null,   // null: picked at random each run
       deliveryIndex: -1,
+      haunted: !!raw.haunted,
       sprite: null,          // cached drawing, cleared when a window breaks
     });
     lots.push({ v0, v1 });
@@ -202,7 +229,7 @@ function buildDecor(houses, rand, lastHouseV, endV, theme, buildings) {
     for (const t of h.def.trees || []) tree(t.type, t.u, h.v0 + t.at * (h.v1 - h.v0));
     out.push({ kind: 'mailbox', house: h, u: LAYOUT.lawnU0 + 3, v: h.walk.v1 + 8 });
     if (rand() < 0.75) {
-      tree(pick(S.yard), LAYOUT.frontU + h.depth + 16 + rand() * 24, h.v0 + 4 + rand() * 12);
+      tree(pick(S.yard), h.front + h.depth + 16 + rand() * 24, h.v0 + 4 + rand() * 12);
     }
   }
 
@@ -232,8 +259,10 @@ function buildDecor(houses, rand, lastHouseV, endV, theme, buildings) {
       else out.push({ kind, variant: (rand() * 5) | 0, u: Math.round(u), v: even(v) });
     }
   } else {
-    // Park across the street.
-    const parkTrees = theme === 'snow' ? ['snowpine', 'snowpine', 'bare', 'snowman', 'snowpine'] : ['oak', 'oak', 'pine', 'birch', 'bush'];
+    // Park across the street (in Haunted Hollow, a graveyard).
+    const parkTrees = theme === 'snow' ? ['snowpine', 'snowpine', 'bare', 'snowman', 'snowpine']
+      : theme === 'haunted' ? ['tombstone', 'tombstone', 'dead', 'tombstone', 'autumn', 'tombstone', 'dead']
+        : ['oak', 'oak', 'pine', 'birch', 'bush'];
     for (let v = -300; v < endV; v += 20 + rand() * 22) {
       const u = LAYOUT.parkU - 12 - rand() * 200;
       if (parkPond(u, v) > POND_LEVEL - 0.08) continue;
@@ -247,9 +276,11 @@ function buildDecor(houses, rand, lastHouseV, endV, theme, buildings) {
     out.sort((a, b) => a.v - b.v);
     return out;
   }
-  for (let v = 130; v < endV; v += 330) {
+  // (At night there are more lamps, so the road is never wholly dark.)
+  const lampGap = theme === 'haunted' ? CONFIG.night.lampEvery : 330;
+  for (let v = 130; v < endV; v += lampGap) {
     out.push({ kind: 'lamp', u: LAYOUT.sidewalkU0 + 2, v: even(v) });
-    out.push({ kind: 'lamp', u: -7, v: even(v + 165) });
+    out.push({ kind: 'lamp', u: -7, v: even(v + lampGap / 2) });
   }
   for (let v = 300; v < endV; v += 610) out.push({ kind: 'bench', u: -11, v: even(v) });
   for (let v = 470; v < endV; v += 780) out.push({ kind: 'hydrant', u: LAYOUT.sidewalkU0 + 3, v: even(v) });
@@ -264,14 +295,16 @@ function buildDecor(houses, rand, lastHouseV, endV, theme, buildings) {
 // deck (the street side or either end) counts: it is sitting on the porch.
 export function onPorch(house, u, v) {
   const p = house.porch, o = CONFIG.package.porchOverhang;
-  return u >= p.u0 - o && u <= LAYOUT.frontU + 1 && v >= p.v0 - o && v <= p.v1 + o;
+  return u >= p.u0 - o && u <= house.front + 1 && v >= p.v0 - o && v <= p.v1 + o;
 }
 
 export function zoneAt(house, u, v) {
   const p = house.porch;
   if (onPorch(house, u, v)) return 'porch';
-  if (u >= LAYOUT.lawnU0 && u < p.u0 && v >= house.walk.v0 && v <= house.walk.v1) return 'walkway';
-  if (u >= LAYOUT.lawnU0 && u <= LAYOUT.frontU + 1 && v >= house.v0 && v <= house.v1) {
+  // (Behind an iron fence, only what lands inside the fence counts.)
+  const yardU = house.fence ? house.fence.u : LAYOUT.lawnU0;
+  if (u >= yardU && u < p.u0 && v >= house.walk.v0 && v <= house.walk.v1) return 'walkway';
+  if (u >= yardU && u <= house.front + 1 && v >= house.v0 && v <= house.v1) {
     // Distance to the porch as the eye sees it (v is drawn at half scale).
     const du = u < p.u0 ? p.u0 - u : 0;
     const dv = v < p.v0 ? p.v0 - v : v > p.v1 ? v - p.v1 : 0;
@@ -282,7 +315,7 @@ export function zoneAt(house, u, v) {
 
 // Height of the ground a package or the driver stands on.
 export function groundHeight(world, u, v) {
-  if (u < LAYOUT.lawnU0 || u > LAYOUT.frontU + 1) return 0;
+  if (u < LAYOUT.lawnU0) return 0;
   const h = world.houseAt(v);
   return h && onPorch(h, u, v) ? h.porch.height : 0;
 }

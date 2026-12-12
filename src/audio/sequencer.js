@@ -11,7 +11,7 @@ import { compileSong, midiToFreq } from './notation.js';
 import { createKit } from './instruments.js';
 import { SONGS, JINGLES, DRUM_PATTERNS } from './songs/index.js';
 
-const DECK_PARTS = ['lead', 'harmony', 'bass', 'drums', 'layer'];
+const DECK_PARTS = ['lead', 'harmony', 'bass', 'drums', 'layer', 'chase'];
 
 export function createSequencer(ctx, musicOut, jingleOut, noiseBuffer) {
   const M = CONFIG.music;
@@ -26,24 +26,27 @@ export function createSequencer(ctx, musicOut, jingleOut, noiseBuffer) {
   const decks = [];
   let current = null;                            // the looping song now playing (or fading in)
   // How the music is reacting to play: the streak layer, the lead and harmony
-  // dropped while on foot, and the faster final stretch.
-  const react = { layer: false, onFoot: false, fast: false };
+  // dropped while on foot, the faster final stretch, and a zombie chase
+  // (faster again, with the song's pounding chase part).
+  const react = { layer: false, onFoot: false, fast: false, chase: false };
 
   // The level a part should be at right now.
   function partLevel(deck, part) {
     const mix = settings(deck.song).mix?.[part] ?? 1;
-    if (!deck.reactive) return part === 'layer' ? 0 : mix;
+    if (!deck.reactive) return part === 'layer' || part === 'chase' ? 0 : mix;
+    if (part === 'chase') return react.chase ? mix : 0;
     if (part === 'layer') return react.layer && !react.onFoot ? mix : 0;
     if ((part === 'lead' || part === 'harmony') && react.onFoot) return 0;
     return mix;
   }
-  const tempoOf = (deck) => (settings(deck.song).tempo ?? deck.song.tempo) * (deck.reactive && react.fast ? M.finalStretch.tempoScale : 1);
+  const tempoOf = (deck) => (settings(deck.song).tempo ?? deck.song.tempo)
+    * (deck.reactive && react.fast ? M.finalStretch.tempoScale : 1) * (deck.reactive && react.chase ? M.chase.tempoScale : 1);
 
   function makeDeck(song, dest, startAt, loop) {
     const out = ctx.createGain();
     out.gain.value = 0;
     out.connect(dest);
-    const deck = { song, data: dataFor(song), out, parts: {}, delay: null, idx: 0, nextTime: startAt, loop, reactive: loop, dead: false, stopAt: Infinity, layerUntil: 0 };
+    const deck = { song, data: dataFor(song), out, parts: {}, delay: null, idx: 0, nextTime: startAt, loop, reactive: loop, dead: false, stopAt: Infinity, layerUntil: 0, chaseUntil: 0 };
     if (song.echo) {                             // an echo the parts can send to
       const delay = ctx.createDelay(2), feedback = ctx.createGain(), wet = ctx.createGain();
       delay.delayTime.value = song.echo.beats * 60 / tempoOf(deck);
@@ -86,6 +89,7 @@ export function createSequencer(ctx, musicOut, jingleOut, noiseBuffer) {
         continue;
       }
       if (ev.part === 'layer' && !layerLive) continue;        // nobody would hear it
+      if (ev.part === 'chase' && !(deck.reactive && (react.chase || at < deck.chaseUntil))) continue;
       const def = song.parts[ev.part];
       const dur = ev.len * stepDur * (def.gate ?? 0.9);
       for (const midi of ev.midi) kit.note(ev.inst, midiToFreq(midi), at, dur, (def.vol ?? 1) * ev.vel, deck.parts[ev.part]);
@@ -130,11 +134,12 @@ export function createSequencer(ctx, musicOut, jingleOut, noiseBuffer) {
   function applyReact(deck, now, changed) {
     if (!deck) return;
     for (const part of DECK_PARTS) {
-      const fade = part === 'layer' ? M.layerFade : M.onFootFade;
+      const fade = part === 'layer' ? M.layerFade : part === 'chase' ? M.chase.fade : M.onFootFade;
       deck.parts[part].gain.setTargetAtTime(partLevel(deck, part), now, fade / 3);
     }
     if (changed.layer && !react.layer) deck.layerUntil = now + M.layerFade * 2;   // keep playing it while it fades
-    if (changed.fast && deck.delay) deck.delay.delayTime.setTargetAtTime(deck.song.echo.beats * 60 / tempoOf(deck), now, 0.1);
+    if (changed.chase && !react.chase) deck.chaseUntil = now + M.chase.fade * 2;
+    if ((changed.fast || changed.chase) && deck.delay) deck.delay.delayTime.setTargetAtTime(deck.song.echo.beats * 60 / tempoOf(deck), now, 0.1);
   }
 
   return {

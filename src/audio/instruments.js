@@ -13,6 +13,7 @@
 //   ring      seconds: the note always sounds for at least this long (plucked and struck things)
 //   filter    { type, freq, env, decay, q }: opens to freq + env, closes to freq over decay
 //   vibrato   { rate, cents, delay }: pitch wobble, starting after delay
+//   glide     { cents, time }: every note starts this far off pitch and slides onto it
 //   vol       loudness against the other instruments
 
 export const INSTRUMENTS = {
@@ -23,6 +24,9 @@ export const INSTRUMENTS = {
   chug: { wave: 'pulse', duty: 0.25, a: 0.003, d: 0.05, s: 0.12, r: 0.03, vol: 0.2, filter: { freq: 900, env: 1400, decay: 0.05, q: 1 } },
   triangle: { wave: 'triangle', a: 0.005, d: 0.1, s: 0.8, r: 0.05, vol: 0.32 },
   whistle: { partials: [[1, 1, 'triangle'], [2, 0.12, 'sine']], a: 0.03, d: 0.1, s: 0.85, r: 0.09, vol: 0.17, vibrato: { rate: 5.2, cents: 16, delay: 0.14 } },
+  // A theremin: a pure tone that swoops up into each note and never stops wavering.
+  theremin: { partials: [[1, 1, 'sine'], [2, 0.16, 'sine'], [3, 0.05, 'triangle']], a: 0.07, d: 0.12, s: 0.92, r: 0.16, vol: 0.2,
+    vibrato: { rate: 5.7, cents: 34, delay: 0.03 }, glide: { cents: -150, time: 0.11 } },
   // --- filtered saws ---
   sawLead: { wave: 'sawtooth', a: 0.008, d: 0.12, s: 0.6, r: 0.06, vol: 0.15, filter: { freq: 1500, env: 2200, decay: 0.16, q: 2 } },
   twang: { partials: [[1, 1, 'sawtooth'], [1, 0.5, 'pulse']], duty: 0.25, a: 0.003, d: 0.2, s: 0.35, r: 0.08, vol: 0.17,
@@ -33,6 +37,10 @@ export const INSTRUMENTS = {
     filter: { freq: 1400, env: 3200, decay: 0.05, q: 3 } },
   pad: { partials: [[1, 1, 'sawtooth', -6], [1, 1, 'sawtooth', 6]], a: 0.09, d: 0.3, s: 0.8, r: 0.25, vol: 0.05, filter: { freq: 1300, q: 0.7 } },
   organ: { partials: [[1, 1, 'sine'], [2, 0.5, 'sine'], [3, 0.22, 'sine'], [4, 0.1, 'sine']], a: 0.012, d: 0.1, s: 0.9, r: 0.06, vol: 0.085 },
+  pipeOrgan: { partials: [[1, 1, 'sine'], [0.5, 0.45, 'sine'], [2, 0.6, 'sine'], [4, 0.32, 'sine'], [3, 0.18, 'triangle']], a: 0.02, d: 0.1, s: 0.95, r: 0.12, vol: 0.062 },
+  // A kettle drum, for the chase.
+  timp: { partials: [[1, 1, 'sine'], [1.5, 0.35, 'sine', 0, 0.09], [2, 0.2, 'triangle', 0, 0.05]], a: 0.003, d: 0.26, s: 0, r: 0.1, ring: 0.24, vol: 0.4,
+    glide: { cents: 90, time: 0.05 } },
   // --- bells and plucks ---
   bell: { partials: [[1, 1, 'sine'], [2.76, 0.42, 'sine', 0, 0.35], [5.4, 0.22, 'sine', 0, 0.16], [8.93, 0.1, 'sine', 0, 0.08]],
     a: 0.002, d: 1.1, s: 0, r: 0.3, ring: 0.9, vol: 0.22 },
@@ -102,6 +110,10 @@ export function createKit(ctx, noiseBuffer) {
       if (wave === 'pulse') osc.setPeriodicWave(pulseWave(I.duty ?? 0.5)); else osc.type = wave;
       osc.frequency.value = freq * ratio;
       if (cents) osc.detune.value = cents;
+      if (I.glide) {
+        osc.detune.setValueAtTime((cents || 0) + I.glide.cents, t);
+        osc.detune.linearRampToValueAtTime(cents || 0, t + I.glide.time);
+      }
       if (wobble) wobble.connect(osc.detune);
       if (level !== 1 || decay) {
         const g = ctx.createGain();
